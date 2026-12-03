@@ -190,7 +190,9 @@
         },
         "footer": {
             "versionCount": "{count} גרסאות",
-            "viewAllVersions": "הצג את כל הגרסאות המקומיות"
+            "viewAllVersions": "הצג את כל הגרסאות המקומיות",
+            "quantManual": "הוגדר ידנית — קישור מחדש וסריקה חוזרת לא ישנו אותו",
+            "quantResetAuto": "החזר לאוטומטי"
         }
     },
     "globalContextMenu": {
@@ -247,6 +249,7 @@
             "embeddings": "Embeddings",
             "other": "אחרים",
             "workflows": "Workflows",
+            "wildcards": "ויילדקארדים",
             "statistics": "סטטיסטיקה"
         },
         "search": {
@@ -674,6 +677,11 @@
             "enableOtherModelsHelp": "כשהאפשרות כבויה, תיקיות VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet אינן נסרקות, עמוד המודלים האחרים נשאר מושבת ולא ניתן להוריד סוגי מודלים אלה.",
             "enableWorkflows": "ניהול workflow",
             "enableWorkflowsHelp": "כשהאפשרות כבויה, תיקיית ספריית ה-workflow אינה נסרקת, עמוד Workflows נשאר מושבת ולא ניתן לקשר או להוריד משאבי Workflow מ-CivitAI.",
+            "enableWildcards": "ניהול משאבי ויילדקארד",
+            "enableWildcardsHelp": "כשהאפשרות כבויה, תיקיית ספריית הויילדקארד אינה נסרקת ועמוד הויילדקארדים נשאר מושבת. ויילדקארדים ידניים קיימים ומשאבים מופעלים ימשיכו לעבוד.",
+            "wildcardFolder": "תיקיית ספריית ויילדקארד",
+            "wildcardFolderHelp": "התיקייה היחידה שנסרקת עבור משאבי ויילדקארד של Civitai ומשאבים מקומיים. מנוהלת רק על ידי LoRA Manager, גם במצב תוסף וגם במצב עצמאי.",
+            "wildcardFolderPlaceholder": "/path/to/wildcards-library",
             "workflowFolder": "תיקיית ספריית ה-workflow",
             "workflowFolderHelp": "התיקייה היחידה שנסרקת עבור קובצי JSON של workflow של ComfyUI. מנוהלת על ידי LoRA Manager בלבד (אינה משותפת עם ComfyUI); השינויים חלים מיד.",
             "workflowFolderPlaceholder": "/path/to/workflows",
@@ -1020,6 +1028,9 @@
                 "date": "תאריך הוספה",
                 "dateDesc": "החדש ביותר",
                 "dateAsc": "הישן ביותר",
+                "published": "תאריך פרסום",
+                "publishedDesc": "החדש ביותר",
+                "publishedAsc": "הישן ביותר",
                 "size": "גודל קובץ",
                 "sizeDesc": "הגדול ביותר",
                 "sizeAsc": "הקטן ביותר",
@@ -1088,6 +1099,11 @@
             "checkUpdates": "בדוק עדכונים לבחירה",
             "moveAll": "העבר הכל לתיקייה",
             "autoOrganize": "ארגן אוטומטית נבחרים",
+            "applyFilenameTemplate": "החל תבנית שם קובץ על הנבחרים",
+            "filenameTemplateScope": {
+                "selected": "הבחירה",
+                "folder": "התיקייה הזו"
+            },
             "skipMetadataRefresh": "דילוג על רענון מטא-נתונים לנבחרים",
             "resumeMetadataRefresh": "המשך רענון מטא-נתונים לנבחרים",
             "setFavorite": "הגדר כמועדף",
@@ -1131,6 +1147,7 @@
         "contextMenu": {
             "refreshMetadata": "רענן נתוני CivitAI",
             "checkUpdates": "בדוק עדכונים",
+            "editPrecision": "ערוך דיוק",
             "linkModel": "קישור מודל",
             "linkCivitai": "קשר מחדש ל-CivitAI",
             "linkModelSource": "קישור למקור מודל",
@@ -1139,6 +1156,7 @@
             "copyRecipeSyntax": "העתק תחביר מתכון",
             "sendToWorkflowAppend": "שלח ל-Workflow (הוסף)",
             "sendToWorkflowReplace": "שלח ל-Workflow (החלף)",
+            "sendImageToWorkflow": "שלח תמונה אל workflow",
             "openExamples": "פתח תיקיית דוגמאות",
             "downloadExamples": "הורד תמונות דוגמה",
             "downloadMissingExamples": "הורדת חסרים",
@@ -1269,6 +1287,8 @@
             },
             "download": "הורדה",
             "downloadLoraTooltip": "הורד את ה-LoRA הזה",
+            "sendLoraTooltip": "שלח את ה-LoRA הזה אל ComfyUI",
+            "copyLoraSyntaxTooltip": "העתק את תחביר ה-LoRA הזה",
             "preparingDownload": "מכין את ההורדה...",
             "reconnect": "חבר מחדש",
             "reconnectTooltip": "חבר מחדש עם LoRA מקומי",
@@ -1388,8 +1408,6 @@
             "finding": "סורק למציאת מתכונים כפולים...",
             "found": "נמצאו {count} קבוצות כפולות",
             "noGroups": "לא נמצאו קבוצות כפולות לפי קריטריון ההתאמה הנוכחי",
-            "keepLatest": "שמור גרסאות אחרונות",
-            "deleteSelected": "מחק נבחרים",
             "includePromptLabel": "כלול פרומפט בהתאמה",
             "basis": {
                 "loraCombo": "התאמה לפי: שילוב LoRA",
@@ -1406,6 +1424,9 @@
             "sendRecipe": {
                 "missingId": "לא ניתן לשלוח מתכון: חסר מזהה מתכון",
                 "failed": "שליחת המתכון ל-workflow נכשלה"
+            },
+            "sendImage": {
+                "missingImage": "לא ניתן לשלוח את התמונה: למתכון הזה אין תמונת תצוגה מקדימה"
             },
             "viewLoras": {
                 "missingId": "לא ניתן להציג LoRAs: חסר מזהה מתכון",
@@ -1521,6 +1542,94 @@
             "openSettings": "פתח הגדרות",
             "openModelPaths": "הגדר תיקיות מודלים",
             "openSettingsFolder": "פתח תיקיית הגדרות"
+        }
+    },
+    "wildcards": {
+        "title": "ויילדקארדים",
+        "loading": "טוען משאבי ויילדקארד...",
+        "filter": {
+            "title": "סינון ויילדקארדים"
+        },
+        "search": {
+            "resourceName": "שם המשאב",
+            "wildcardKeys": "מפתחות ויילדקארד"
+        },
+        "bulk": {
+            "noSelection": "לא נבחרו ויילדקארדים",
+            "activationSection": "הפעלה",
+            "activateAll": "הפעל את הנבחרים",
+            "deactivateAll": "השבת את הנבחרים",
+            "updating": "מעדכן {count} משאבי ויילדקארד...",
+            "activated": "הופעלו {count} משאבי ויילדקארד.",
+            "deactivated": "הושבתו {count} משאבי ויילדקארד.",
+            "partial": "עודכנו {succeeded} משאבים; {failed} נכשלו. {message}",
+            "failed": "עדכון הפעלת הויילדקארדים נכשל: {message}"
+        },
+        "modals": {
+            "bulkDelete": {
+                "title": "מחיקת ויילדקארדים",
+                "message": "האם אתה בטוח שברצונך למחוק את {count} הויילדקארדים שנבחרו?",
+                "countMessage": "ויילדקארדים יימחקו לצמיתות."
+            }
+        },
+        "standaloneNotice": "במצב עצמאי ניתן לנהל את הספרייה ואת מצב ההפעלה. השלמה אוטומטית של ויילדקארדים והרחבה בזמן ריצה זמינות רק במצב תוסף ComfyUI.",
+        "disabled": {
+            "title": "ניהול משאבי הויילדקארד מושבת",
+            "description": "הורד חבילות ויילדקארד מ-Civitai, ייבא קבצים מקומיים, עיין בתוכן שלהם ובחר בדיוק אילו מפתחות ויילדקארד יהיו זמינים ל-ComfyUI.",
+            "enableButton": "הפעל ניהול ויילדקארדים",
+            "hint": "קבצים שכבר נמצאים בתיקיית הויילדקארד הידנית ימשיכו לעבוד גם כשניהול המשאבים מושבת.",
+            "enableFailed": "הפעלת ניהול הויילדקארדים נכשלה: {message}"
+        },
+        "noPaths": {
+            "title": "לא הוגדרה תיקיית ספריית ויילדקארד",
+            "description": "בחר תיקייה למשאבי ויילדקארד שהורדו ויובאו בהגדרות > ספרייה.",
+            "openSettings": "פתח הגדרות"
+        },
+        "card": {
+            "keys": "{count} מפתחות"
+        },
+        "actions": {
+            "details": "פרטים",
+            "activate": "הפעל",
+            "activateWithOptions": "הפעל...",
+            "deactivate": "השבת"
+        },
+        "details": {
+            "keys": "מפתחות ויילדקארד",
+            "filterKeys": "סינון מפתחות",
+            "expand": "הרחב",
+            "collapse": "כווץ",
+            "values": "ערכים",
+            "valueCount": "{count} ערכים",
+            "selectKey": "בחר מפתח כדי להציג את הערכים שלו.",
+            "loading": "טוען ערכים...",
+            "noValues": "למפתח זה אין ערכים.",
+            "loadFailed": "טעינת הערכים נכשלה.",
+            "noMatches": "אין מפתחות ויילדקארד שתואמים את המסנן הזה.",
+            "empty": "אין מפתחות ויילדקארד מפוענחים במשאב הזה.",
+            "renderLimit": "מציג {shown} מתוך {total} מפתחות. חדד את המסנן כדי לצמצם את התוצאות.",
+            "copyKey": "העתק הפניה לוויילדקארד",
+            "copied": "ההפניה לוויילדקארד הועתקה",
+            "unreferenceableKey": "לא ניתן להפנות: {reason}"
+        },
+        "activation": {
+            "settingsTitle": "הגדרות הפעלה",
+            "settingsDescription": "הגדר את המפתחות שבהם משתמש ComfyUI. קובצי המקור אינם משתנים.",
+            "keyPrefix": "קידומת מפתח (אופציונלי)",
+            "namespacePlaceholder": "לדוגמה characters/fantasy",
+            "keyPrefixHelp": "מתווספת לכל מפתח ויילדקארד כשהמשאב פעיל. השאר ריק כדי לשמור על המפתחות המקוריים.",
+            "keyLabel": "מפתח ויילדקארד",
+            "aliasHelp": "משנה את המפתח שבו משתמש ComfyUI מבלי לשנות את הקובץ שהורד.",
+            "referencePreview": "תצוגה מקדימה של ההפניה",
+            "save": "שמור הגדרות",
+            "saveActivate": "שמור והפעל",
+            "failed": "עדכון הגדרות ההפעלה נכשל."
+        },
+        "messages": {
+            "activated": "המשאב הופעל.",
+            "settingsSaved": "הגדרות ההפעלה נשמרו.",
+            "deactivated": "המשאב הושבת.",
+            "unreferenceableKeys": "חלק מהמפתחות ({count}) אינם ניתנים להפניה באמצעות התחביר __key__."
         }
     },
     "workflows": {
@@ -1709,6 +1818,11 @@
         "scanFolder": "סרוק תיקייה זו",
         "scanFolderResult": {
             "missing": "תיקייה זו אינה קיימת עוד בדיסק. רענן את סרגל הצד ונסה שוב."
+        },
+        "applyFilenameTemplate": "החל תבנית שם קובץ על תיקייה זו",
+        "applyFilenameTemplateResult": {
+            "missing": "תיקייה זו אינה קיימת עוד בדיסק. רענן את סרגל הצד ונסה שוב.",
+            "unsupported": "תבניות שמות קבצים אינן זמינות בעמוד זה."
         }
     },
     "statistics": {
@@ -1976,15 +2090,12 @@
             "title": "החרג מודל",
             "message": "האם אתה בטוח שברצונך להחריג מודל זה? מודלים מוחרגים לא יופיעו בחיפושים או ברשימות מודלים."
         },
-        "deleteDuplicateRecipes": {
-            "title": "מחק מתכונים כפולים",
-            "message": "האם אתה בטוח שברצונך למחוק את המתכונים הכפולים שנבחרו?",
-            "countMessage": "מתכונים יימחקו לצמיתות."
-        },
-        "deleteDuplicateModels": {
-            "title": "מחק מודלים כפולים",
-            "message": "האם אתה בטוח שברצונך למחוק את המודלים הכפולים שנבחרו?",
-            "countMessage": "מודלים יימחקו לצמיתות."
+        "deleteDuplicates": {
+            "title": "מחק כפילויות נבחרות",
+            "message": "האם אתה בטוח שברצונך למחוק את הכפילויות שנבחרו?",
+            "countMessage": "פריטים יימחקו. אם ניתן לשחזר, תוצע פעולת «בטל».",
+            "emptyGroupsWarning": "פעולה זו תמחק כל פריט ב-{count} קבוצות כפולות. לא יישמר עותק בקבוצות אלה.",
+            "emptyGroupsConfirm": "אני מבין שלא יישמר עותק בקבוצות אלה."
         },
         "clearCache": {
             "title": "נקה קבצי מטמון",
@@ -2013,6 +2124,16 @@
         "filenameTemplateConfirm": {
             "titleApply": "להחיל תבנית שם קובץ על הספרייה?",
             "titleRevert": "לשחזר שמות קבצים מקוריים?",
+            "titleApplySelected": "לשנות את שמות הקבצים הנבחרים?",
+            "titleApplyFolder": "לשנות את שמות הקבצים בתיקייה זו?",
+            "titleRevertSelected": "לשחזר את שמות הקבצים המקוריים של הבחירה?",
+            "titleRevertFolder": "לשחזר את שמות הקבצים המקוריים בתיקייה זו?",
+            "messageApplySelected": "מתוך {total} קבצים נבחרים, {success} יקבלו שם חדש לפי תבנית שם הקובץ. {skipped} כבר תואמים או מדולגים; {failures} לא ניתן לשנות את שמם. הנתיב היחסי ש-ComfyUI רואה ישתנה; השם המקורי של כל מודל נשמר במטא-נתונים.",
+            "messageApplyFolder": "מתוך {total} קבצים בתיקייה זו (כולל תת-תיקיות), {success} יקבלו שם חדש לפי תבנית שם הקובץ. {skipped} כבר תואמים או מדולגים; {failures} לא ניתן לשנות את שמם. הנתיב היחסי ש-ComfyUI רואה ישתנה; השם המקורי של כל מודל נשמר במטא-נתונים.",
+            "messageRevertSelected": "לא הוגדרה תבנית שם קובץ, ולכן יוחזרו שמות הקבצים המקוריים שנרשמו. מתוך {total} קבצים נבחרים, {success} יחזרו לשם המקורי; {skipped} אינם כוללים שם מקורי רשום או שכבר תואמים; {failures} לא ניתן לשנות את שמם.",
+            "messageRevertFolder": "לא הוגדרה תבנית שם קובץ, ולכן יוחזרו שמות הקבצים המקוריים שנרשמו. מתוך {total} קבצים בתיקייה זו (כולל תת-תיקיות), {success} יחזרו לשם המקורי; {skipped} אינם כוללים שם מקורי רשום או שכבר תואמים; {failures} לא ניתן לשנות את שמם.",
+            "renameCountButton": "שינוי שם של {count} קבצים",
+            "restoreCountButton": "שחזור {count} שמות קבצים",
             "revertButton": "שחזר שמות קבצים מקוריים"
         },
         "sidecarMigrationConfirm": {
@@ -2161,6 +2282,7 @@
                 "editFileName": "ערוך שם קובץ",
                 "editBaseModel": "ערוך מודל בסיס",
                 "editVersionName": "ערוך שם גרסה",
+                "editPrecision": "ערוך דיוק",
                 "viewOnCivitai": "הצג ב-CivitAI",
                 "viewOnCivitaiText": "הצג ב-CivitAI",
                 "viewOnHuggingFace": "צפייה ב-Hugging Face",
@@ -2198,6 +2320,9 @@
                 "location": "מיקום",
                 "baseModel": "מודל בסיס",
                 "size": "גודל",
+                "precision": "דיוק",
+                "precisionAuto": "אוטומטי",
+                "precisionManualHint": "הוגדר ידנית — קישור מחדש וסריקה חוזרת לא ישנו אותו",
                 "hashes": "hashes",
                 "hashPending": "טרם חושב",
                 "hashCalculating": "מחושב...",
@@ -2357,7 +2482,8 @@
                 "nsfwX": "תוכן בדירוג X",
                 "nsfwXxx": "תוכן בדירוג XXX",
                 "layoutGallery": "תצוגת גלריה",
-                "layoutList": "תצוגת רשימה"
+                "layoutList": "תצוגת רשימה",
+                "sendImage": "שלח תמונה אל workflow"
             },
             "versions": {
                 "heading": "גרסאות המודל",
@@ -2600,9 +2726,15 @@
     },
     "duplicates": {
         "found": "נמצאו {count} קבוצות כפולות",
+        "deleting": "מוחק {count} פריטים נבחרים...",
+        "keepLatest": "שמור גרסאות אחרונות",
+        "keepThis": "שמור פריט זה",
+        "keepThisTooltip": "שמור פריט זה ובחר את שאר הכפילויות בקבוצה שלו למחיקה. פריטים לא יימחקו עד שתאשר את הפעולה.",
+        "noGroups": "לא נותרו קבוצות כפולות",
         "showNotification": "הצג התראת כפילויות",
         "deleteSelected": "מחק נבחרים",
         "exitMode": "צא ממצב",
+        "exitDuplicates": "צא מכפילויות",
         "help": {
             "identicalHashes": "hashes זהים פירושם קבצי מודל זהים, גם אם יש להם שמות או תצוגות מקדימות שונות.",
             "keepOne": "שמור רק גרסה אחת (רצוי עם מטא-נתונים/תצוגות מקדימות טובות יותר) ומחק בבטחה את האחרות."
@@ -2637,6 +2769,12 @@
             "embeddingFailed": "הוספת Embedding נכשלה",
             "promptSent": "פרומפט נשלחה ל-workflow",
             "promptFailed": "שליחת הפרומפט נכשלה",
+            "imageSourceMissing": "לא סופק מקור תמונה",
+            "noImageTargets": "אין יעדי תמונה תואמים ב-workflow.\nלחץ לחיצה ימנית על צומת Load Image ב-ComfyUI → Mark as → Send Image Target",
+            "imageSent": "התמונה נשלחה אל workflow",
+            "imageSendFailed": "שליחת התמונה אל workflow נכשלה: {message}",
+            "imageSending": "שולח את התמונה אל workflow...",
+            "imageDownloading": "מוריד את התמונה ושולח אותה אל workflow...",
             "nodeTypeExcluded": "סוג הצומת \"{type}\" הוחרג מיעדי השליחה"
         },
         "nodeSelector": {
@@ -2644,8 +2782,10 @@
             "lora": "LoRA",
             "embedding": "Embedding",
             "prompt": "פרומפט",
+            "image": "תמונה",
             "replace": "החלף",
             "append": "הוסף",
+            "send": "שלח",
             "selectTargetNode": "בחר צומת יעד",
             "sendToAll": "שלח לכל",
             "excludeNodeType": "לא להציע שוב סוג צומת זה"
@@ -2668,20 +2808,20 @@
         "title": "עזרה ומדריכים",
         "tabs": {
             "gettingStarted": "תחילת עבודה",
-            "updates": "[TODO: Translate] Updates",
+            "updates": "עדכונים",
             "documentation": "תיעוד",
             "shortcuts": "קיצורי דרך"
         },
         "gettingStarted": {
             "title": "תחילת עבודה עם מנהל LoRA",
-            "stepsTitle": "[TODO: Translate] First steps",
+            "stepsTitle": "צעדים ראשונים",
             "steps": {
-                "configure": "[TODO: Translate] Configure your model folders and add a CivitAI API key if you plan to download models.",
-                "find": "[TODO: Translate] Find a model by browsing folders or searching names, tags, and trigger words.",
-                "send": "[TODO: Translate] Use Send to ComfyUI or copy LoRA syntax into a compatible LoRA Manager node.",
-                "refresh": "[TODO: Translate] Use Refresh after changing files outside LoRA Manager; rebuild the cache only for cache inconsistencies."
+                "configure": "הגדר את תיקיות המודלים והוסף מפתח API של CivitAI אם בכוונתך להוריד מודלים.",
+                "find": "מצא מודל על ידי עיון בתיקיות או חיפוש לפי שם, תגיות ומילות טריגר.",
+                "send": "השתמש באפשרות שלח ל-ComfyUI או העתק את תחביר LoRA אל צומת LoRA Manager תואם.",
+                "refresh": "השתמש באפשרות רענן לאחר שינוי קבצים מחוץ ל-LoRA Manager; בנה מחדש את המטמון רק כאשר יש אי-התאמות."
             },
-            "readGuide": "[TODO: Translate] Open the Getting Started guide",
+            "readGuide": "פתח את מדריך תחילת העבודה",
             "replayTutorial": "הפעל את המדריך מחדש"
         },
         "shortcuts": {
@@ -2728,25 +2868,25 @@
             "watchOnYouTube": "צפה ביוטיוב",
             "playlistTitle": "פלייליסט עדכוני מנהל LoRA",
             "playlistDescription": "צפה בכל סרטוני העדכונים המציגים את התכונות והשיפורים האחרונים.",
-            "releaseNotes": "[TODO: Translate] Read release notes on GitHub"
+            "releaseNotes": "קרא את הערות השחרור ב-GitHub"
         },
         "documentation": {
             "title": "תיעוד",
-            "startSupport": "[TODO: Translate] Start & Support",
-            "workingWithAssets": "[TODO: Translate] Working with Assets",
-            "integrationConfiguration": "[TODO: Translate] Integration & Configuration",
-            "gettingStarted": "[TODO: Translate] Getting Started",
-            "faq": "[TODO: Translate] FAQ",
+            "startSupport": "התחלה ותמיכה",
+            "workingWithAssets": "עבודה עם נכסים",
+            "integrationConfiguration": "שילוב ותצורה",
+            "gettingStarted": "תחילת עבודה",
+            "faq": "שאלות נפוצות",
             "troubleshooting": "פתרון בעיות",
-            "modelLibrary": "[TODO: Translate] Model Library",
-            "downloadsOrganization": "[TODO: Translate] Downloading and Organizing Models",
+            "modelLibrary": "ספריית מודלים",
+            "downloadsOrganization": "הורדה וארגון מודלים",
             "recipes": "מתכונים",
-            "workflowLibrary": "[TODO: Translate] Workflow Library",
-            "comfyuiIntegration": "[TODO: Translate] ComfyUI Integration",
-            "configuration": "[TODO: Translate] Configuration",
-            "loraSyntax": "[TODO: Translate] LoRA Syntax and Duplicate Filenames",
-            "browserExtension": "[TODO: Translate] LM Civitai Extension",
-            "browseAll": "[TODO: Translate] Browse all documentation"
+            "workflowLibrary": "ספריית workflow",
+            "comfyuiIntegration": "שילוב ComfyUI",
+            "configuration": "תצורה",
+            "loraSyntax": "תחביר LoRA ושמות קבצים כפולים",
+            "browserExtension": "תוסף LM Civitai",
+            "browseAll": "עיין בכל התיעוד"
         },
         "newContentBadge": "חדש"
     },
@@ -2876,6 +3016,8 @@
             "autoOrganizeProgressUnavailable": "הארגון האוטומטי הושלם עם {success} שהועברו, {failures} שנכשלו מתוך {total} מודלים; התקדמות בזמן אמת לא הייתה זמינה",
             "autoOrganizeFailed": "הארגון האוטומטי נכשל: {error}",
             "filenameTemplateSuccess": "תבנית שם הקובץ הוחלה בהצלחה עבור {count} {type}",
+            "filenameTemplateScopedSuccess": "שונו שמותיהם של {count} קבצים",
+            "filenameTemplateNothingToRename": "אין קבצים לשינוי שם: הקבצים בטווח כבר תואמים, או שאין להם שם מקורי רשום",
             "filenameTemplatePartialSuccess": "החלת תבנית שם הקובץ הושלמה עם {success} ששונה שמם, {failures} שנכשלו מתוך {total} מודלים",
             "filenameTemplateFailed": "החלת תבנית שם הקובץ נכשלה: {error}",
             "noModelsSelected": "לא נבחרו מודלים"
@@ -2900,6 +3042,8 @@
             "noRecipeId": "אין מזהה מתכון זמין",
             "sendToWorkflowFailed": "נכשל שליחת המתכון ל-workflow: {message}",
             "copyFailed": "שגיאה בהעתקת תחביר המתכון: {message}",
+            "copyLoraFailed": "שגיאה בהעתקת תחביר ה-LoRA: {message}",
+            "sendLoraFailed": "נכשל שליחת ה-LoRA ל-workflow: {message}",
             "createError": "שגיאה ביצירת המתכון: {message}",
             "createFailed": "יצירת המתכון נכשלה: {error}",
             "createMissingData": "חסרים נתונים נדרשים ליצירת המתכון",
@@ -2986,6 +3130,8 @@
             "nameUpdateFailed": "עדכון שם המודל נכשל",
             "baseModelUpdated": "מודל הבסיס עודכן בהצלחה",
             "baseModelUpdateFailed": "עדכון מודל הבסיס נכשל",
+            "precisionUpdated": "הדיוק עודכן בהצלחה",
+            "precisionUpdateFailed": "עדכון הדיוק נכשל",
             "baseModelNotSelected": "אנא בחר מודל בסיס",
             "bulkBaseModelUpdating": "מעדכן מודל בסיס עבור {count} מודל(ים)...",
             "bulkBaseModelUpdateSuccess": "עודכן בהצלחה מודל הבסיס עבור {count} מודל(ים)",

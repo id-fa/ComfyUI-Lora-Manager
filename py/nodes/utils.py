@@ -25,11 +25,15 @@ class FlexibleOptionalInputType(dict[str, Any]):
     This should be forwards compatible unless more changes occur in the PR.
     """
 
-    def __init__(self, type):
-        super().__init__()
+    def __init__(self, type, explicit_inputs=None):
+        super().__init__(explicit_inputs or {})
         self.type = type
 
     def __getitem__(self, key):
+        # Explicit declarations (a typed FLOATS socket, a combo widget) keep
+        # their own type; every other name is still accepted as any type.
+        if super().__contains__(key):
+            return super().__getitem__(key)
         return (self.type,)
 
     def __contains__(self, key):
@@ -47,6 +51,8 @@ import sys
 import asyncio
 import folder_paths  # pyright: ignore[reportMissingImports]
 
+from ..utils.lora_block_weight import parse_lbw_syntax
+
 logger = logging.getLogger(__name__)
 
 
@@ -58,17 +64,21 @@ def get_lora_syntax_format():
         return "legacy"
 
 
-def get_anima_lora_remap_enabled() -> bool:
-    """Return whether legacy Anima LoRA block remapping is enabled."""
+def get_anima_lora_remap_mode() -> str:
+    """Return the Anima LoRA block remap mode: ``warn``, ``skip`` or ``off``."""
     try:
-        from ..services.settings_manager import get_settings_manager
-        value = get_settings_manager().get("anima_lora_block_remap", True)
+        from ..services.settings_manager import (
+            ANIMA_LORA_REMAP_DEFAULT_MODE,
+            get_settings_manager,
+            normalize_anima_lora_remap_mode,
+        )
+        value = get_settings_manager().get(
+            "anima_lora_block_remap", ANIMA_LORA_REMAP_DEFAULT_MODE
+        )
     except Exception:
-        return True
+        return "warn"
 
-    if isinstance(value, str):
-        return value.strip().lower() not in ("0", "false", "off", "no", "disabled")
-    return bool(value)
+    return normalize_anima_lora_remap_mode(value)
 
 
 def apply_lora_syntax_format(name):
@@ -91,10 +101,10 @@ def extract_lora_name(lora_path):
 def parse_lora_syntax(text: str) -> list[dict[str, Any]]:
     """Parse <lora:name:strength> syntax from text input into a list of dicts.
 
-    Each entry contains: name, model_strength, clip_strength.
-    Supports both ``<lora:name:strength>`` and ``<lora:name:model_strength:clip_strength>``.
+    Each entry contains: name, model_strength, clip_strength, and optional LBW.
+    Supports model/CLIP strengths followed by an optional ``LBW=...`` field.
     """
-    pattern = r"<lora:([^:>]+):([^:>]+)(?::([^:>]+))?>"
+    pattern = r"<lora:([^:>]+):([^:>]+)(?::([-\d.]+))?(?::(LBW=[^>]+))?>"
     matches = re.findall(pattern, text, re.IGNORECASE)
     loras = []
     for match in matches:
@@ -103,6 +113,7 @@ def parse_lora_syntax(text: str) -> list[dict[str, Any]]:
             "name": match[0],
             "model_strength": model_strength,
             "clip_strength": float(match[2]) if match[2] else model_strength,
+            "lbw": parse_lbw_syntax(match[3]),
         })
     return loras
 

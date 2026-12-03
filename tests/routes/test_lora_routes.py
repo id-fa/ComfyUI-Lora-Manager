@@ -117,7 +117,10 @@ async def test_get_trigger_words_broadcasts(monkeypatch, routes):
     send_mock = MagicMock()
     PromptServer.instance = SimpleNamespace(send_sync=send_mock)
 
-    monkeypatch.setattr("py.routes.lora_routes.get_lora_info", lambda name: (f"path/{name}", [f"trigger-{name}"]))
+    monkeypatch.setattr(
+        "py.routes.lora_routes.get_lora_info",
+        lambda name: (f"path/{name}", [f"trigger-{name}", f"{name}-alternate"]),
+    )
 
     request = DummyRequest(json_data={"lora_names": ["one"], "node_ids": [{"node_id": "node", "graph_id": "graph-1"}]})
 
@@ -127,7 +130,12 @@ async def test_get_trigger_words_broadcasts(monkeypatch, routes):
     assert payload == {"success": True}
     send_mock.assert_called_once_with(
         "trigger_word_update",
-        {"id": "node", "graph_id": "graph-1", "message": "trigger-one"},
+        {
+            "id": "node",
+            "graph_id": "graph-1",
+            "message": "trigger-one, one-alternate",
+            "groups": ["trigger-one", "one-alternate"],
+        },
     )
 
 
@@ -288,3 +296,33 @@ async def test_get_lora_details_merges_full_sidecar_descriptions(routes):
     assert payload["metadata"]["description"] == "Version description"
     assert payload["metadata"]["modelDescription"] == "Model description"
     assert payload["metadata"]["civitai"]["model"]["description"] == "Model description"
+
+
+async def test_get_lora_block_weight_schema(monkeypatch, routes):
+    routes.service.details["demo"] = {"file_path": "/models/demo.safetensors"}
+
+    class StubLoraFile:
+        def keys(self):
+            return [
+                "lora_unet_double_blocks_0_img_attn_qkv.lora_down.weight",
+                "lora_unet_single_blocks_1_linear1.lora_down.weight",
+            ]
+
+    class StubSafeOpen:
+        def __enter__(self):
+            return StubLoraFile()
+
+        def __exit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(
+        "py.routes.lora_routes.safe_open",
+        lambda path, framework, device: StubSafeOpen(),
+    )
+    response = await routes.get_lora_block_weight_schema(
+        DummyRequest(query={"name": "demo"})
+    )
+    payload = json.loads(response.text)
+    assert payload["success"] is True
+    assert payload["schema"]["kind"] == "flux"
+    assert [block["id"] for block in payload["schema"]["blocks"]] == ["D00", "S01"]

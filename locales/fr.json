@@ -190,7 +190,9 @@
         },
         "footer": {
             "versionCount": "{count} versions",
-            "viewAllVersions": "Voir toutes les versions locales"
+            "viewAllVersions": "Voir toutes les versions locales",
+            "quantManual": "Défini manuellement — relier à nouveau ou analyser à nouveau ne le modifiera pas",
+            "quantResetAuto": "Réinitialiser sur Auto"
         }
     },
     "globalContextMenu": {
@@ -247,6 +249,7 @@
             "embeddings": "Embeddings",
             "other": "Autres",
             "workflows": "Workflows",
+            "wildcards": "Wildcards",
             "statistics": "Statistiques"
         },
         "search": {
@@ -674,6 +677,11 @@
             "enableOtherModelsHelp": "Lorsque cette option est désactivée, les dossiers VAE / Upscaler / Text Encoder / CLIP Vision / ControlNet ne sont pas analysés, la page Autres modèles reste désactivée et ces types de modèles ne peuvent pas être téléchargés.",
             "enableWorkflows": "Gestion des workflows",
             "enableWorkflowsHelp": "Lorsque cette option est désactivée, le dossier de la bibliothèque des workflows n'est pas analysé, la page Workflows reste désactivée et les ressources Workflow de CivitAI ne peuvent pas être liées ni téléchargées.",
+            "enableWildcards": "Gestion des ressources wildcard",
+            "enableWildcardsHelp": "Lorsque cette option est désactivée, le dossier de bibliothèque des wildcards n'est pas analysé et la page Wildcards reste désactivée. Les wildcards manuels existants et les ressources activées continuent de fonctionner.",
+            "wildcardFolder": "Dossier de bibliothèque des wildcards",
+            "wildcardFolderHelp": "Le seul dossier analysé pour les ressources wildcard de Civitai et locales. Géré uniquement par LoRA Manager, en mode plugin comme en mode autonome.",
+            "wildcardFolderPlaceholder": "/path/to/wildcards-library",
             "workflowFolder": "Dossier de la bibliothèque des workflows",
             "workflowFolderHelp": "Dossier unique analysé pour les fichiers JSON de workflow ComfyUI. Géré uniquement par LoRA Manager (non partagé avec ComfyUI) ; les modifications s'appliquent immédiatement.",
             "workflowFolderPlaceholder": "/path/to/workflows",
@@ -1020,6 +1028,9 @@
                 "date": "Date d'ajout",
                 "dateDesc": "Plus récent",
                 "dateAsc": "Plus ancien",
+                "published": "Date de publication",
+                "publishedDesc": "Plus récent",
+                "publishedAsc": "Plus ancien",
                 "size": "Taille du fichier",
                 "sizeDesc": "Plus grand",
                 "sizeAsc": "Plus petit",
@@ -1088,6 +1099,11 @@
             "checkUpdates": "Vérifier les mises à jour pour la sélection",
             "moveAll": "Déplacer tout vers un dossier",
             "autoOrganize": "Auto-organiser la sélection",
+            "applyFilenameTemplate": "Appliquer le modèle de nom de fichier à la sélection",
+            "filenameTemplateScope": {
+                "selected": "la sélection",
+                "folder": "ce dossier"
+            },
             "skipMetadataRefresh": "Ignorer l'actualisation des métadonnées pour la sélection",
             "resumeMetadataRefresh": "Reprendre l'actualisation des métadonnées pour la sélection",
             "setFavorite": "Définir comme favori",
@@ -1131,6 +1147,7 @@
         "contextMenu": {
             "refreshMetadata": "Actualiser les données CivitAI",
             "checkUpdates": "Vérifier les mises à jour",
+            "editPrecision": "Modifier la précision",
             "linkModel": "Lier le modèle",
             "linkCivitai": "Relier à nouveau à CivitAI",
             "linkModelSource": "Lier à une source de modèle",
@@ -1139,6 +1156,7 @@
             "copyRecipeSyntax": "Copier la syntaxe de la recipe",
             "sendToWorkflowAppend": "Envoyer vers le workflow (Ajouter)",
             "sendToWorkflowReplace": "Envoyer vers le workflow (Remplacer)",
+            "sendImageToWorkflow": "Envoyer l’image au Workflow",
             "openExamples": "Ouvrir le dossier d'exemples",
             "downloadExamples": "Télécharger les images d'exemple",
             "downloadMissingExamples": "Télécharger les manquantes",
@@ -1269,6 +1287,8 @@
             },
             "download": "Télécharger",
             "downloadLoraTooltip": "Télécharger ce LoRA",
+            "sendLoraTooltip": "Envoyer ce LoRA vers ComfyUI",
+            "copyLoraSyntaxTooltip": "Copier la syntaxe de ce LoRA",
             "preparingDownload": "Préparation du téléchargement...",
             "reconnect": "Reconnecter",
             "reconnectTooltip": "Reconnecter avec un LoRA local",
@@ -1388,8 +1408,6 @@
             "finding": "Recherche de Recipes en doublon...",
             "found": "Trouvé {count} groupes de doublons",
             "noGroups": "Aucun groupe de doublons trouvé avec le critère de correspondance actuel",
-            "keepLatest": "Garder les dernières versions",
-            "deleteSelected": "Supprimer la sélection",
             "includePromptLabel": "Inclure le prompt dans la correspondance",
             "basis": {
                 "loraCombo": "Correspondance : combinaison de LoRA",
@@ -1406,6 +1424,9 @@
             "sendRecipe": {
                 "missingId": "Impossible d'envoyer la recipe : ID de recipe manquant",
                 "failed": "Échec de l'envoi de la recipe vers le workflow"
+            },
+            "sendImage": {
+                "missingImage": "Impossible d’envoyer l’image : cette Recipe n’a pas d’image d’aperçu"
             },
             "viewLoras": {
                 "missingId": "Impossible de voir les LoRAs : ID de recipe manquant",
@@ -1521,6 +1542,94 @@
             "openSettings": "Ouvrir les paramètres",
             "openModelPaths": "Configurer les dossiers de modèles",
             "openSettingsFolder": "Ouvrir le dossier des paramètres"
+        }
+    },
+    "wildcards": {
+        "title": "Wildcards",
+        "loading": "Chargement des ressources wildcard...",
+        "filter": {
+            "title": "Filtrer les wildcards"
+        },
+        "search": {
+            "resourceName": "Nom de la ressource",
+            "wildcardKeys": "Clés des wildcards"
+        },
+        "bulk": {
+            "noSelection": "Aucun wildcard sélectionné",
+            "activationSection": "Activation",
+            "activateAll": "Activer la sélection",
+            "deactivateAll": "Désactiver la sélection",
+            "updating": "Mise à jour de {count} ressources wildcard...",
+            "activated": "{count} ressources wildcard activées.",
+            "deactivated": "{count} ressources wildcard désactivées.",
+            "partial": "{succeeded} ressources mises à jour ; {failed} en échec. {message}",
+            "failed": "Échec de la mise à jour de l'activation des wildcards : {message}"
+        },
+        "modals": {
+            "bulkDelete": {
+                "title": "Supprimer les wildcards",
+                "message": "Voulez-vous vraiment supprimer les {count} wildcards sélectionnés ?",
+                "countMessage": "wildcards seront définitivement supprimés."
+            }
+        },
+        "standaloneNotice": "Le mode autonome permet de gérer la bibliothèque et l'état d'activation. L'autocomplétion des wildcards et l'expansion à l'exécution sont disponibles uniquement en mode plugin ComfyUI.",
+        "disabled": {
+            "title": "La gestion des ressources wildcard est désactivée",
+            "description": "Téléchargez des packs de wildcards Civitai, importez des fichiers locaux, inspectez leur contenu et choisissez précisément les clés de wildcard disponibles pour ComfyUI.",
+            "enableButton": "Activer la gestion des wildcards",
+            "hint": "Les fichiers déjà placés dans le dossier manuel des wildcards continuent de fonctionner même lorsque la gestion des ressources est désactivée.",
+            "enableFailed": "Échec de l'activation de la gestion des wildcards : {message}"
+        },
+        "noPaths": {
+            "title": "Aucun dossier de bibliothèque des wildcards configuré",
+            "description": "Choisissez un dossier pour les ressources wildcard téléchargées et importées dans Paramètres > Bibliothèque.",
+            "openSettings": "Ouvrir les paramètres"
+        },
+        "card": {
+            "keys": "{count} clés"
+        },
+        "actions": {
+            "details": "Détails",
+            "activate": "Activer",
+            "activateWithOptions": "Activer...",
+            "deactivate": "Désactiver"
+        },
+        "details": {
+            "keys": "Clés des wildcards",
+            "filterKeys": "Filtrer les clés",
+            "expand": "Développer",
+            "collapse": "Réduire",
+            "values": "Valeurs",
+            "valueCount": "{count} valeurs",
+            "selectKey": "Sélectionnez une clé pour prévisualiser ses valeurs.",
+            "loading": "Chargement des valeurs...",
+            "noValues": "Cette clé n'a aucune valeur.",
+            "loadFailed": "Échec du chargement des valeurs.",
+            "noMatches": "Aucune clé de wildcard ne correspond à ce filtre.",
+            "empty": "Aucune clé de wildcard analysée dans cette ressource.",
+            "renderLimit": "Affichage de {shown} clés sur {total}. Affinez le filtre pour réduire les résultats.",
+            "copyKey": "Copier la référence du wildcard",
+            "copied": "Référence du wildcard copiée",
+            "unreferenceableKey": "Référence impossible : {reason}"
+        },
+        "activation": {
+            "settingsTitle": "Paramètres d'activation",
+            "settingsDescription": "Configurez les clés utilisées par ComfyUI. Les fichiers source ne sont pas modifiés.",
+            "keyPrefix": "Préfixe de clé (facultatif)",
+            "namespacePlaceholder": "ex. characters/fantasy",
+            "keyPrefixHelp": "Ajouté devant chaque clé de wildcard lorsque celle-ci est active. Laissez vide pour conserver les clés d'origine.",
+            "keyLabel": "Clé du wildcard",
+            "aliasHelp": "Modifie la clé utilisée par ComfyUI sans toucher au fichier téléchargé.",
+            "referencePreview": "Aperçu de la référence",
+            "save": "Enregistrer les paramètres",
+            "saveActivate": "Enregistrer et activer",
+            "failed": "Échec de la mise à jour des paramètres d'activation."
+        },
+        "messages": {
+            "activated": "Ressource activée.",
+            "settingsSaved": "Paramètres d'activation enregistrés.",
+            "deactivated": "Ressource désactivée.",
+            "unreferenceableKeys": "Certaines clés ({count}) ne peuvent pas être référencées avec la syntaxe __key__."
         }
     },
     "workflows": {
@@ -1709,6 +1818,11 @@
         "scanFolder": "Analyser ce dossier",
         "scanFolderResult": {
             "missing": "Ce dossier n’existe plus sur le disque. Actualisez la barre latérale et réessayez."
+        },
+        "applyFilenameTemplate": "Appliquer le modèle de nom de fichier à ce dossier",
+        "applyFilenameTemplateResult": {
+            "missing": "Ce dossier n’existe plus sur le disque. Actualisez la barre latérale et réessayez.",
+            "unsupported": "Les modèles de nom de fichier ne sont pas disponibles sur cette page."
         }
     },
     "statistics": {
@@ -1976,15 +2090,12 @@
             "title": "Exclure le modèle",
             "message": "Êtes-vous sûr de vouloir exclure ce modèle ? Les modèles exclus n'apparaîtront pas dans les recherches ou listes de modèles."
         },
-        "deleteDuplicateRecipes": {
-            "title": "Supprimer les Recipes en double",
-            "message": "Êtes-vous sûr de vouloir supprimer les Recipes en double sélectionnées ?",
-            "countMessage": "recipes seront définitivement supprimées."
-        },
-        "deleteDuplicateModels": {
-            "title": "Supprimer les modèles en double",
-            "message": "Êtes-vous sûr de vouloir supprimer les modèles en double sélectionnés ?",
-            "countMessage": "modèles seront définitivement supprimés."
+        "deleteDuplicates": {
+            "title": "Supprimer les doublons sélectionnés",
+            "message": "Êtes-vous sûr de vouloir supprimer les doublons sélectionnés ?",
+            "countMessage": "éléments seront supprimés. Une action « Annuler » sera proposée lorsque la récupération est possible.",
+            "emptyGroupsWarning": "Cela supprimera chaque élément de {count} groupe(s) de doublons. Aucune copie ne sera conservée dans ces groupes.",
+            "emptyGroupsConfirm": "Je comprends qu’aucune copie ne sera conservée dans ces groupes."
         },
         "clearCache": {
             "title": "Vider les fichiers de cache",
@@ -2013,6 +2124,16 @@
         "filenameTemplateConfirm": {
             "titleApply": "Appliquer le modèle de nom de fichier à la bibliothèque ?",
             "titleRevert": "Restaurer les noms de fichier d'origine ?",
+            "titleApplySelected": "Renommer les fichiers sélectionnés ?",
+            "titleApplyFolder": "Renommer les fichiers de ce dossier ?",
+            "titleRevertSelected": "Restaurer les noms de fichier d’origine de la sélection ?",
+            "titleRevertFolder": "Restaurer les noms de fichier d’origine dans ce dossier ?",
+            "messageApplySelected": "Sur les {total} fichiers sélectionnés, {success} seront renommés selon le modèle de nom de fichier. {skipped} correspondent déjà ou sont ignorés ; {failures} ne peuvent pas être renommés. Cela modifie le chemin relatif vu par ComfyUI ; chaque modèle conserve son nom de fichier d’origine dans les métadonnées.",
+            "messageApplyFolder": "Sur les {total} fichiers de ce dossier (et de ses sous-dossiers), {success} seront renommés selon le modèle de nom de fichier. {skipped} correspondent déjà ou sont ignorés ; {failures} ne peuvent pas être renommés. Cela modifie le chemin relatif vu par ComfyUI ; chaque modèle conserve son nom de fichier d’origine dans les métadonnées.",
+            "messageRevertSelected": "Aucun modèle de nom de fichier n’est configuré : les noms de fichier d’origine enregistrés seront donc restaurés. Sur les {total} fichiers sélectionnés, {success} retrouveront leur nom d’origine ; {skipped} n’ont pas d’original enregistré ou correspondent déjà ; {failures} ne peuvent pas être renommés.",
+            "messageRevertFolder": "Aucun modèle de nom de fichier n’est configuré : les noms de fichier d’origine enregistrés seront donc restaurés. Sur les {total} fichiers de ce dossier (et de ses sous-dossiers), {success} retrouveront leur nom d’origine ; {skipped} n’ont pas d’original enregistré ou correspondent déjà ; {failures} ne peuvent pas être renommés.",
+            "renameCountButton": "Renommer {count} fichiers",
+            "restoreCountButton": "Restaurer {count} noms de fichier",
             "revertButton": "Restaurer les noms de fichier d'origine"
         },
         "sidecarMigrationConfirm": {
@@ -2161,6 +2282,7 @@
                 "editFileName": "Modifier le nom de fichier",
                 "editBaseModel": "Modifier le modèle de base",
                 "editVersionName": "Modifier le nom de la version",
+                "editPrecision": "Modifier la précision",
                 "viewOnCivitai": "Voir sur CivitAI",
                 "viewOnCivitaiText": "Voir sur CivitAI",
                 "viewOnHuggingFace": "Voir sur Hugging Face",
@@ -2198,6 +2320,9 @@
                 "location": "Emplacement",
                 "baseModel": "Modèle de base",
                 "size": "Taille",
+                "precision": "Précision",
+                "precisionAuto": "Auto",
+                "precisionManualHint": "Défini manuellement — relier à nouveau ou analyser à nouveau ne le modifiera pas",
                 "hashes": "Hashes",
                 "hashPending": "Pas encore calculé",
                 "hashCalculating": "Calcul en cours...",
@@ -2357,7 +2482,8 @@
                 "nsfwX": "Contenu classé X",
                 "nsfwXxx": "Contenu classé XXX",
                 "layoutGallery": "Vue galerie",
-                "layoutList": "Vue liste"
+                "layoutList": "Vue liste",
+                "sendImage": "Envoyer l’image au Workflow"
             },
             "versions": {
                 "heading": "Versions du modèle",
@@ -2600,9 +2726,15 @@
     },
     "duplicates": {
         "found": "Trouvé {count} groupes de doublons",
+        "deleting": "Suppression de {count} élément(s) sélectionné(s)...",
+        "keepLatest": "Garder les dernières versions",
+        "keepThis": "Garder cet élément",
+        "keepThisTooltip": "Garder cet élément et sélectionner les autres doublons de son groupe pour suppression. Aucun élément n’est supprimé avant votre confirmation.",
+        "noGroups": "Plus aucun groupe de doublons",
         "showNotification": "Afficher la notification de doublons",
         "deleteSelected": "Supprimer la sélection",
         "exitMode": "Quitter le mode",
+        "exitDuplicates": "Quitter les doublons",
         "help": {
             "identicalHashes": "Des hash identiques signifient des fichiers de modèle identiques, même s'ils ont des noms ou aperçus différents.",
             "keepOne": "Gardez seulement une version (de préférence avec de meilleures métadonnées/aperçus) et supprimez les autres en toute sécurité."
@@ -2637,6 +2769,12 @@
             "embeddingFailed": "Échec de l'ajout de l'embedding",
             "promptSent": "Prompt envoyé au workflow",
             "promptFailed": "Échec de l'envoi du prompt",
+            "imageSourceMissing": "Aucune source d’image fournie",
+            "noImageTargets": "Aucune cible d’image compatible dans le Workflow.\nCliquez avec le bouton droit sur un nœud Load Image dans ComfyUI → Mark as → Send Image Target",
+            "imageSent": "Image envoyée au Workflow",
+            "imageSendFailed": "Échec de l’envoi de l’image au Workflow : {message}",
+            "imageSending": "Envoi de l’image au Workflow...",
+            "imageDownloading": "Téléchargement de l’image et envoi au Workflow...",
             "nodeTypeExcluded": "Type de nœud \"{type}\" exclu des cibles d'envoi"
         },
         "nodeSelector": {
@@ -2644,8 +2782,10 @@
             "lora": "LoRA",
             "embedding": "Embedding",
             "prompt": "Prompt",
+            "image": "Image",
             "replace": "Remplacer",
             "append": "Ajouter",
+            "send": "Envoyer",
             "selectTargetNode": "Sélectionner le nœud cible",
             "sendToAll": "Envoyer à tous",
             "excludeNodeType": "Ne plus suggérer ce type de nœud"
@@ -2668,20 +2808,20 @@
         "title": "Aide et tutoriels",
         "tabs": {
             "gettingStarted": "Commencer",
-            "updates": "[TODO: Translate] Updates",
+            "updates": "Mises à jour",
             "documentation": "Documentation",
             "shortcuts": "Raccourcis"
         },
         "gettingStarted": {
             "title": "Premiers pas avec le Gestionnaire LoRA",
-            "stepsTitle": "[TODO: Translate] First steps",
+            "stepsTitle": "Premières étapes",
             "steps": {
-                "configure": "[TODO: Translate] Configure your model folders and add a CivitAI API key if you plan to download models.",
-                "find": "[TODO: Translate] Find a model by browsing folders or searching names, tags, and trigger words.",
-                "send": "[TODO: Translate] Use Send to ComfyUI or copy LoRA syntax into a compatible LoRA Manager node.",
-                "refresh": "[TODO: Translate] Use Refresh after changing files outside LoRA Manager; rebuild the cache only for cache inconsistencies."
+                "configure": "Configurez vos dossiers de modèles et ajoutez une clé API CivitAI si vous prévoyez de télécharger des modèles.",
+                "find": "Trouvez un modèle en parcourant les dossiers ou en recherchant par nom, Tags et mots-clés.",
+                "send": "Utilisez « Envoyer vers ComfyUI » ou copiez la syntaxe LoRA dans un nœud LoRA Manager compatible.",
+                "refresh": "Utilisez Actualiser après avoir modifié des fichiers en dehors de LoRA Manager ; ne reconstruisez le cache qu’en cas d’incohérence."
             },
-            "readGuide": "[TODO: Translate] Open the Getting Started guide",
+            "readGuide": "Ouvrir le guide de démarrage",
             "replayTutorial": "Rejouer le tutoriel"
         },
         "shortcuts": {
@@ -2728,25 +2868,25 @@
             "watchOnYouTube": "Regarder sur YouTube",
             "playlistTitle": "Playlist des mises à jour du Gestionnaire LoRA",
             "playlistDescription": "Regardez toutes les vidéos de mise à jour présentant les dernières fonctionnalités et améliorations.",
-            "releaseNotes": "[TODO: Translate] Read release notes on GitHub"
+            "releaseNotes": "Lire les notes de version sur GitHub"
         },
         "documentation": {
             "title": "Documentation",
-            "startSupport": "[TODO: Translate] Start & Support",
-            "workingWithAssets": "[TODO: Translate] Working with Assets",
-            "integrationConfiguration": "[TODO: Translate] Integration & Configuration",
-            "gettingStarted": "[TODO: Translate] Getting Started",
-            "faq": "[TODO: Translate] FAQ",
+            "startSupport": "Démarrage et assistance",
+            "workingWithAssets": "Travailler avec les ressources",
+            "integrationConfiguration": "Intégration et configuration",
+            "gettingStarted": "Commencer",
+            "faq": "FAQ",
             "troubleshooting": "Dépannage",
-            "modelLibrary": "[TODO: Translate] Model Library",
-            "downloadsOrganization": "[TODO: Translate] Downloading and Organizing Models",
+            "modelLibrary": "Bibliothèque de modèles",
+            "downloadsOrganization": "Téléchargement et organisation des modèles",
             "recipes": "Recipes",
-            "workflowLibrary": "[TODO: Translate] Workflow Library",
-            "comfyuiIntegration": "[TODO: Translate] ComfyUI Integration",
-            "configuration": "[TODO: Translate] Configuration",
-            "loraSyntax": "[TODO: Translate] LoRA Syntax and Duplicate Filenames",
-            "browserExtension": "[TODO: Translate] LM Civitai Extension",
-            "browseAll": "[TODO: Translate] Browse all documentation"
+            "workflowLibrary": "Bibliothèque de Workflows",
+            "comfyuiIntegration": "Intégration ComfyUI",
+            "configuration": "Configuration",
+            "loraSyntax": "Syntaxe LoRA et noms de fichiers en double",
+            "browserExtension": "Extension LM Civitai",
+            "browseAll": "Parcourir toute la documentation"
         },
         "newContentBadge": "NOUVEAU"
     },
@@ -2876,6 +3016,8 @@
             "autoOrganizeProgressUnavailable": "Auto-organisation terminée avec {success} déplacés, {failures} échecs sur {total} modèles ; la progression en direct n'était pas disponible",
             "autoOrganizeFailed": "Échec de l'auto-organisation : {error}",
             "filenameTemplateSuccess": "Modèle de nom de fichier appliqué avec succès pour {count} {type}",
+            "filenameTemplateScopedSuccess": "{count} fichiers renommés",
+            "filenameTemplateNothingToRename": "Aucun fichier à renommer : les fichiers concernés correspondent déjà ou n’ont pas de nom d’origine enregistré",
             "filenameTemplatePartialSuccess": "Modèle de nom de fichier appliqué avec {success} renommés, {failures} échecs sur {total} modèles",
             "filenameTemplateFailed": "Échec de l'application du modèle de nom de fichier : {error}",
             "noModelsSelected": "Aucun modèle sélectionné"
@@ -2900,6 +3042,8 @@
             "noRecipeId": "Aucun ID de recipe disponible",
             "sendToWorkflowFailed": "Échec de l'envoi de la Recipe vers le workflow : {message}",
             "copyFailed": "Erreur lors de la copie de la syntaxe de la recipe : {message}",
+            "copyLoraFailed": "Erreur lors de la copie de la syntaxe du LoRA : {message}",
+            "sendLoraFailed": "Échec de l'envoi du LoRA vers le workflow : {message}",
             "createError": "Erreur lors de la création du Recipe  : {message}",
             "createFailed": "Échec de la création du Recipe  : {error}",
             "createMissingData": "Données requises manquantes pour créer le Recipe",
@@ -2986,6 +3130,8 @@
             "nameUpdateFailed": "Échec de la mise à jour du nom du modèle",
             "baseModelUpdated": "Modèle de base mis à jour avec succès",
             "baseModelUpdateFailed": "Échec de la mise à jour du modèle de base",
+            "precisionUpdated": "Précision mise à jour avec succès",
+            "precisionUpdateFailed": "Échec de la mise à jour de la précision",
             "baseModelNotSelected": "Veuillez sélectionner un modèle de base",
             "bulkBaseModelUpdating": "Mise à jour du modèle de base pour {count} modèle(s)...",
             "bulkBaseModelUpdateSuccess": "Modèle de base mis à jour avec succès pour {count} modèle(s)",

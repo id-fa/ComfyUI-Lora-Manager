@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { createFloatingPanel } from "./floating_panel.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { findLoraIndex } from "./lora_selection.js";
-import { copyToClipboard, normalizeLoraNameKey, syncClipStrengthIfCollapsed } from "./loras_widget_utils.js";
+import { copyToClipboard, normalizeLoraNameKey, showToast, syncClipStrengthIfCollapsed } from "./loras_widget_utils.js";
 import { isVideoPreviewUrl } from "./mediaTypes.js";
 import {
   fetchLoraDetails,
@@ -21,10 +21,15 @@ import {
   parseLicenseFlags,
 } from "./license_icons.js";
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
+import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
+import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
+import { rowFollowsCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
+const MIN_CANVAS_UI_SCALE = 0.85;
+const MAX_CANVAS_UI_SCALE = 1.35;
 const ACTIVE_TAB_KEY = "lm:info-card:active-tab";
-const VALID_TABS = new Set(["overview", "notes", "description"]);
+const VALID_TABS = new Set(["overview", "curve", "blocks", "notes", "description"]);
 let activeInfoCard = null;
 
 function el(tag, className, text) {
@@ -66,6 +71,12 @@ export function sanitizeDescriptionHtml(value) {
   return documentNode.body.innerHTML;
 }
 
+export function getInfoCardCanvasScale(canvas) {
+  const rawScale = Number(canvas?.ds?.scale);
+  if (!Number.isFinite(rawScale) || rawScale <= 0) return 1;
+  return Math.min(MAX_CANVAS_UI_SCALE, Math.max(MIN_CANVAS_UI_SCALE, rawScale));
+}
+
 export function computeInfoCardPosition(anchor, panel, viewport, gap = PANEL_GAP, margin = 12) {
   const candidates = [
     { left: anchor.right + gap, top: anchor.top },
@@ -103,17 +114,19 @@ export function updateLoraStrength(widget, loraName, field, rawValue, { commit =
 }
 
 export class LoraInfoCard {
-  constructor({ node, widget, loraName, anchorElement }) {
+  constructor({ node, widget, loraName, anchorElement, initialTab }) {
     this.node = node;
     this.widget = widget;
     this.loraName = loraName;
     this.details = null;
     this.useNewLicenseIcons = true;
-    this.activeTab = "overview";
-    try {
-      const savedTab = localStorage.getItem(ACTIVE_TAB_KEY);
-      if (VALID_TABS.has(savedTab)) this.activeTab = savedTab;
-    } catch { /* default */ }
+    this.activeTab = VALID_TABS.has(initialTab) ? initialTab : "overview";
+    if (!initialTab) {
+      try {
+        const savedTab = localStorage.getItem(ACTIVE_TAB_KEY);
+        if (VALID_TABS.has(savedTab)) this.activeTab = savedTab;
+      } catch { /* default */ }
+    }
     this.followFrame = null;
     this.userMoved = false;
     this.panel = null;
@@ -121,6 +134,17 @@ export class LoraInfoCard {
     this.originalNotes = "";
     this.savingNotes = false;
     this.savingFavorite = false;
+    this.blocksEditor = new LoraInfoCardBlocks(this);
+    this.curveEditor = new LoraInfoCardCurve(this);
+  }
+
+  supportsBlockWeights() {
+    return this.node?.comfyClass === "Lora Loader (LoraManager)" && !!this.currentEntry();
+  }
+
+  supportsCurve() {
+    return ["Lora Loader (LoraManager)", "Lora Stacker (LoraManager)"].includes(this.node?.comfyClass)
+      && !!this.currentEntry();
   }
 
   open() {
@@ -134,18 +158,12 @@ export class LoraInfoCard {
       minWidth: 340,
       minHeight: 380,
       onClose: () => {
+        this.curveEditor.destroy();
         cancelAnimationFrame(this.followFrame);
-        document.removeEventListener("pointerdown", this.onOutsidePointer, true);
         if (activeInfoCard === this) activeInfoCard = null;
       },
       onDragStart: () => { this.userMoved = true; },
     });
-    this.onOutsidePointer = (event) => {
-      if (!this.panel.element.contains(event.target) && !event.target.closest?.(".lm-lora-info-button")) {
-        this.close();
-      }
-    };
-    setTimeout(() => document.addEventListener("pointerdown", this.onOutsidePointer, true), 0);
     this.buildLoading();
     this.followAnchor();
     this.loadDetails();
@@ -182,17 +200,19 @@ export class LoraInfoCard {
 
   followAnchor() {
     if (!this.panel?.isOpen()) return;
+    const scale = getInfoCardCanvasScale(app.canvas);
+    this.panel.setScale(scale);
     if (!this.userMoved) {
       const anchor = this.anchorRect();
       if (!anchor) {
         this.close();
         return;
       }
-      const panelRect = this.panel.getRect();
+      const panelRect = this.panel.getVisualRect();
       const position = computeInfoCardPosition(anchor, panelRect, {
         width: window.innerWidth,
         height: window.innerHeight,
-      });
+      }, PANEL_GAP * scale);
       this.panel.setPosition(position.left, position.top);
     }
     this.followFrame = requestAnimationFrame(() => this.followAnchor());
@@ -237,7 +257,11 @@ export class LoraInfoCard {
     const tabs = el("nav", "lm-info-card__tabs");
     tabs.setAttribute("aria-label", "LoRA information sections");
     this.tabButtons = {};
-    for (const [id, label] of [["overview", "Overview"], ["notes", "Notes"], ["description", "Description"]]) {
+    const availableTabs = [["overview", "Overview"], ["notes", "Notes"], ["description", "Description"]];
+    if (this.supportsCurve()) availableTabs.push(["curve", "Curve"]);
+    if (this.supportsBlockWeights()) availableTabs.push(["blocks", "Blocks"]);
+    if (!availableTabs.some(([id]) => id === this.activeTab)) this.activeTab = "overview";
+    for (const [id, label] of availableTabs) {
       const button = el("button", "lm-info-card__tab", label);
       button.type = "button";
       button.classList.toggle("is-active", this.activeTab === id);
@@ -249,16 +273,14 @@ export class LoraInfoCard {
     body.appendChild(tabs);
     this.tabContent = el("div", "lm-info-card__tab-content");
     body.appendChild(this.tabContent);
-    this.statusElement = el("div", "lm-info-card__status");
-    this.statusElement.setAttribute("role", "status");
-    this.statusElement.setAttribute("aria-live", "polite");
-    body.appendChild(this.statusElement);
     this.renderActiveTab();
     this.renderFooter();
   }
 
   setActiveTab(tab) {
-    if (!VALID_TABS.has(tab)) return;
+    if (!VALID_TABS.has(tab)
+        || (tab === "blocks" && !this.supportsBlockWeights())
+        || (tab === "curve" && !this.supportsCurve())) return;
     this.activeTab = tab;
     try { localStorage.setItem(ACTIVE_TAB_KEY, tab); } catch { /* cosmetic only */ }
     for (const [id, button] of Object.entries(this.tabButtons)) {
@@ -269,12 +291,15 @@ export class LoraInfoCard {
   }
 
   renderActiveTab() {
+    this.curveEditor.destroy();
     this.tabContent.replaceChildren();
     const isNotes = this.activeTab === "notes";
     // Notes owns the full tab height: the textarea grows with the card and
     // the save button stays anchored above the footer.
     this.tabContent.classList.toggle("lm-info-card__tab-content--notes", isNotes);
     if (isNotes) this.renderNotes();
+    else if (this.activeTab === "curve") this.curveEditor.render(this.tabContent);
+    else if (this.activeTab === "blocks") this.blocksEditor.render(this.tabContent);
     else if (this.activeTab === "description") this.renderDescription();
     else this.renderOverview();
   }
@@ -313,9 +338,27 @@ export class LoraInfoCard {
     if (entry) {
       const strengths = el("section", "lm-info-card__section");
       strengths.appendChild(el("h3", "lm-info-card__heading", "Current row"));
-      strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
+      const followsCurve = this.supportsCurve() && rowFollowsCurve(entry.curve);
+      if (followsCurve) {
+        const summary = el("div", "lm-info-card__strength");
+        summary.appendChild(el("span", "lm-info-card__strength-label", "Model strength"));
+        const curveButton = el("button", "lm-info-card__curve-summary", "∿ Curve");
+        curveButton.type = "button";
+        curveButton.title = "Edit this row's model strength curve";
+        curveButton.addEventListener("click", () => this.setActiveTab("curve"));
+        summary.appendChild(curveButton);
+        strengths.appendChild(summary);
+      } else {
+        strengths.appendChild(this.strengthInput("Strength", "strength", entry.strength));
+      }
       if (entry.expanded || Number(entry.clipStrength) !== Number(entry.strength)) {
         strengths.appendChild(this.strengthInput("Clip strength", "clipStrength", entry.clipStrength));
+      }
+      if (this.supportsCurve() && !followsCurve) {
+        const editCurve = el("button", "lm-info-card__secondary lm-info-card__curve-edit", "Strength curve…");
+        editCurve.type = "button";
+        editCurve.addEventListener("click", () => this.setActiveTab("curve"));
+        strengths.appendChild(editCurve);
       }
       this.tabContent.appendChild(strengths);
     } else {
@@ -366,8 +409,10 @@ export class LoraInfoCard {
     button.appendChild(icon);
     button.addEventListener("click", async () => {
       const copied = await copyToClipboard(label, "");
-      this.setStatus(copied ? `Copied "${label}"` : "Could not copy the trigger word");
-      if (!copied) return;
+      if (!copied) {
+        this.setStatus("Could not copy the trigger word");
+        return;
+      }
       button.classList.add("is-copied");
       window.setTimeout(() => button.classList.remove("is-copied"), 1200);
     });
@@ -437,12 +482,10 @@ export class LoraInfoCard {
     const nextFavorite = this.details.favorite !== true;
     this.savingFavorite = true;
     button.disabled = true;
-    this.setStatus(nextFavorite ? "Adding to favorites…" : "Removing from favorites…");
     try {
       await saveLoraFavorite(this.details.file_path, nextFavorite);
       this.details.favorite = nextFavorite;
       this.updateFavoriteButton(button, nextFavorite);
-      this.setStatus(nextFavorite ? "Added to favorites" : "Removed from favorites");
     } catch (error) {
       this.setStatus(error.message);
     } finally {
@@ -505,10 +548,9 @@ export class LoraInfoCard {
         return;
       }
       input.value = Number(input.value).toFixed(2);
-      this.setStatus(`Updated ${label.toLowerCase()}`);
     });
     row.appendChild(input);
-    this.bindStrengthDrag(row, input, field, label);
+    this.bindStrengthDrag(row, input, field);
     return row;
   }
 
@@ -517,11 +559,23 @@ export class LoraInfoCard {
    * drag on a LoRA widget entry: 0.001 per pixel, clamped to [-10, 10], with
    * the widget callback committed once on release.
    */
-  bindStrengthDrag(row, input, field, label) {
-    const SENSITIVITY = 0.001;
+  bindStrengthDrag(row, input, field) {
+    this.bindValueDrag(row, input, {
+      readValue: () => this.currentEntry()?.[field] ?? null,
+      updateValue: (value, commit) => updateLoraStrength(
+        this.widget,
+        this.loraName,
+        field,
+        value,
+        { commit },
+      ),
+    });
+  }
+
+  bindValueDrag(row, input, {
+    readValue, updateValue, onCommitted, min = -10, max = 10, sensitivity = 0.001, decimals = 2,
+  }) {
     const DRAG_THRESHOLD = 3;
-    const MIN_STRENGTH = -10;
-    const MAX_STRENGTH = 10;
     let pointerId = null;
     let startX = 0;
     let startValue = 0;
@@ -538,13 +592,10 @@ export class LoraInfoCard {
       document.body.classList.remove("lm-lora-strength-dragging");
       try {
         if (wasMoved) {
-          // Flush the final value once the drag is over: re-enabling the widget
-          // render lets it repaint its own row, and the callback lets the node
-          // persist the change.
           this.widget.__dragActive = false;
           this.widget.value = this.widget.value;
           this.widget.callback?.(this.widget.value);
-          this.setStatus(`Updated ${label.toLowerCase()}`);
+          onCommitted?.();
         }
       } finally {
         this.widget.__dragActive = false;
@@ -552,13 +603,15 @@ export class LoraInfoCard {
     };
 
     row.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0 || event.target.closest("input")) return;
-      const entry = this.currentEntry();
-      if (!entry) {
+      if (input.disabled || event.button !== 0 || event.target.closest("input")) return;
+      const active = document.activeElement;
+      if (active?.matches?.(".lm-info-card__number")) active.blur();
+      const rawValue = readValue();
+      if (rawValue === null || rawValue === undefined) {
         this.setStatus("The LoRA row no longer exists");
         return;
       }
-      const currentValue = Number(entry[field] ?? 1);
+      const currentValue = Number(rawValue);
       if (!Number.isFinite(currentValue)) return;
       pointerId = event.pointerId;
       startX = event.clientX;
@@ -580,14 +633,16 @@ export class LoraInfoCard {
       }
       event.preventDefault();
       const nextValue = Math.max(
-        MIN_STRENGTH,
-        Math.min(MAX_STRENGTH, Number((startValue + deltaX * SENSITIVITY).toFixed(2)))
+        min,
+        Math.min(max, Number((startValue + deltaX * sensitivity).toFixed(decimals)))
       );
-      if (!updateLoraStrength(this.widget, this.loraName, field, nextValue, { commit: false })) {
+      const updated = updateValue(nextValue, false);
+      if (updated === false) {
         reset();
         return;
       }
-      input.value = nextValue.toFixed(2);
+      const displayed = typeof updated === "number" && Number.isFinite(updated) ? updated : nextValue;
+      input.value = displayed.toFixed(decimals);
     });
 
     row.addEventListener("pointerup", reset);
@@ -622,13 +677,15 @@ export class LoraInfoCard {
   async saveNotes() {
     if (!this.notesDirty() || this.savingNotes) return;
     this.savingNotes = true;
-    this.setStatus("Saving notes…");
+    const save = this.tabContent.querySelector(".lm-info-card__primary");
+    if (save) {
+      save.disabled = true;
+      save.textContent = "Saving…";
+    }
     try {
       await saveLoraNotes(this.details.file_path, this.notesDraft);
       this.originalNotes = this.notesDraft;
       this.details.notes = this.originalNotes;
-      this.setStatus("Notes saved");
-      this.renderActiveTab();
     } catch (error) {
       this.setStatus(error.message);
     } finally {
@@ -676,15 +733,15 @@ export class LoraInfoCard {
           return;
         }
         refresh.disabled = true;
-        this.setStatus("Refreshing metadata…");
+        refresh.textContent = "Refreshing…";
         try {
           await refreshLoraMetadata(this.details.file_path);
           await this.loadDetails();
-          this.setStatus("Metadata updated");
         } catch (error) {
           this.setStatus(error.message);
         } finally {
           refresh.disabled = false;
+          refresh.textContent = "↻ Refresh";
         }
       });
       footer.appendChild(refresh);
@@ -702,12 +759,17 @@ export class LoraInfoCard {
     }
   }
 
-  setStatus(message) {
-    if (this.statusElement) this.statusElement.textContent = message || "";
+  setStatus(message, type = "error") {
+    if (message) showToast(message, type);
   }
 }
 
 export function openLoraInfoCard(options) {
+  if (activeInfoCard?.widget === options.widget
+      && activeInfoCard.loraName === options.loraName) {
+    activeInfoCard.close();
+    return null;
+  }
   activeInfoCard?.close();
   activeInfoCard = new LoraInfoCard(options).open();
   return activeInfoCard;

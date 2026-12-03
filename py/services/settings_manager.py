@@ -136,6 +136,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     # The library lives in a single configured folder, like recipes_path.
     "enable_workflows": False,
     "workflow_path": "",
+    "enable_wildcards": False,
+    "wildcard_path": "",
     "recipes_path": "",
     "sidecar_storage_mode": "alongside",
     "sidecar_storage_path": "",
@@ -186,10 +188,10 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "unsorted_fallback_folder": "unsorted",
     "model_name_display": "model_name",
     "lora_syntax_format": "legacy",
-    # Remap legacy 28-block Anima LoRA keys onto the block layout of the
-    # connected Anima 2.9B (40) or 3.8B (52) model. Enabled by default because
-    # the raw LoRA otherwise lands on the wrong layers without any warning.
-    "anima_lora_block_remap": True,
+    # How to handle Anima LoRAs trained for a different block layout:
+    # "warn" (default) loads them unchanged with a warning, "skip" leaves
+    # them out of the run with a warning, "off" skips the adapter entirely.
+    "anima_lora_block_remap": "warn",
     "model_card_footer_action": "replace_preview",
     "show_version_on_card": True,
     "show_quantization_on_card": True,
@@ -226,6 +228,32 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "llm_model": "",  # e.g. "gpt-4o-mini"
 }
 
+ANIMA_LORA_REMAP_MODES = ("warn", "skip", "off")
+ANIMA_LORA_REMAP_DEFAULT_MODE = "warn"
+
+
+def normalize_anima_lora_remap_mode(value: Any) -> str:
+    """Return the remap mode for a stored setting value.
+
+    ``True``/``False`` and the old truthy/falsy strings come from the boolean
+    switch this setting used to be. ``True`` (the old default) meant "adapter
+    enabled", which corresponds to the current default mode; ``False`` meant
+    "disabled" and still maps to ``off``. Unknown values fall back to the
+    default as well.
+    """
+
+    if isinstance(value, bool):
+        return ANIMA_LORA_REMAP_DEFAULT_MODE if value else "off"
+    if isinstance(value, str):
+        token = value.split("(", 1)[0].strip().lower()
+        if token in ANIMA_LORA_REMAP_MODES:
+            return token
+        if token in ("true", "1", "on", "yes", "enabled"):
+            return ANIMA_LORA_REMAP_DEFAULT_MODE
+        if token in ("false", "0", "no", "disabled", "none"):
+            return "off"
+    return ANIMA_LORA_REMAP_DEFAULT_MODE
+
 
 class SettingsManager:
     def __init__(self):
@@ -248,6 +276,7 @@ class SettingsManager:
         self._TEMPLATE_PLACEHOLDER_API_KEY = "your_civitai_api_key_here"
         self.settings = self._load_settings()
         self._migrate_setting_keys()
+        self._migrate_anima_lora_block_remap()
         self._ensure_default_settings()
         self._migrate_legacy_libraries()
         self._migrate_legacy_workflow_paths()
@@ -572,6 +601,7 @@ class SettingsManager:
                 default_embedding_root=data.get("default_embedding_root"),
                 default_other_roots=data.get("default_other_roots"),
                 workflow_path=data.get("workflow_path"),
+                wildcard_path=data.get("wildcard_path"),
                 recipes_path=data.get("recipes_path"),
                 metadata=data.get("metadata"),
                 base=data,
@@ -741,6 +771,9 @@ class SettingsManager:
         self.settings["workflow_path"] = self._normalize_workflow_path(
             library.get("workflow_path", "")
         )
+        self.settings["wildcard_path"] = self._normalize_workflow_path(
+            library.get("wildcard_path", "")
+        )
         self.settings["recipes_path"] = library.get("recipes_path", "")
 
     def _current_timestamp(self) -> str:
@@ -757,6 +790,7 @@ class SettingsManager:
         default_embedding_root: Optional[str] = None,
         default_other_roots: Optional[Mapping[str, str]] = None,
         workflow_path: Optional[str] = None,
+        wildcard_path: Optional[str] = None,
         recipes_path: Optional[str] = None,
         metadata: Optional[Mapping[str, Any]] = None,
         base: Optional[Mapping[str, Any]] = None,
@@ -810,6 +844,13 @@ class SettingsManager:
         else:
             payload["workflow_path"] = self._normalize_workflow_path(
                 payload.get("workflow_path", "")
+            )
+
+        if wildcard_path is not None:
+            payload["wildcard_path"] = self._normalize_workflow_path(wildcard_path)
+        else:
+            payload["wildcard_path"] = self._normalize_workflow_path(
+                payload.get("wildcard_path", "")
             )
 
         if recipes_path is not None:
@@ -884,6 +925,13 @@ class SettingsManager:
         """Return True when the opt-in Workflow management is enabled."""
         return bool(self.settings.get("enable_workflows", False))
 
+    def is_wildcards_enabled(self) -> bool:
+        """Return True when wildcard resource management is enabled."""
+        return bool(self.settings.get("enable_wildcards", False))
+
+    def get_wildcard_path(self) -> str:
+        return self._normalize_workflow_path(self.settings.get("wildcard_path", ""))
+
     def get_workflow_path(self) -> str:
         """Return the configured workflow library folder (empty when unset).
 
@@ -948,6 +996,22 @@ class SettingsManager:
             logger.debug(
                 "Failed to refresh workflow scanner after settings change: %s", exc
             )
+
+    def _apply_wildcard_settings_change(self) -> None:
+        try:
+            from ..config import config
+
+            config.refresh_wildcard_roots()
+        except Exception as exc:
+            logger.debug("Failed to refresh wildcard roots: %s", exc)
+        try:
+            from .service_registry import ServiceRegistry
+
+            scanner = ServiceRegistry.get_service_sync("wildcard_scanner")
+            if scanner is not None and hasattr(scanner, "on_library_changed"):
+                scanner.on_library_changed(reconcile=True)
+        except Exception as exc:
+            logger.debug("Failed to refresh wildcard scanner after settings change: %s", exc)
 
     def _has_configured_paths(self, folder_paths: Any) -> bool:
         if not isinstance(folder_paths, Mapping):
@@ -1033,6 +1097,21 @@ class SettingsManager:
         if updated:
             logger.info("Migrated legacy setting keys to snake_case")
             self._save_settings()
+
+    def _migrate_anima_lora_block_remap(self) -> None:
+        """Normalize the boolean remap switch to its three-state form."""
+
+        if "anima_lora_block_remap" not in self.settings:
+            return
+
+        current = self.settings["anima_lora_block_remap"]
+        mode = normalize_anima_lora_remap_mode(current)
+        if current == mode:
+            return
+
+        self.settings["anima_lora_block_remap"] = mode
+        logger.info("Migrated Anima LoRA block remap setting to %r", mode)
+        self._save_settings()
 
     def _migrate_download_path_template(self):
         """Migrate old download_path_template to new download_path_templates"""
@@ -2035,6 +2114,10 @@ class SettingsManager:
             value = bool(value)
         elif key == "enable_workflows":
             value = bool(value)
+        elif key == "enable_wildcards":
+            value = bool(value)
+        elif key == "wildcard_path":
+            value = self._normalize_workflow_path(value)
         elif key == "workflow_path":
             value = self._normalize_workflow_path(value)
         elif key == "recipes_path":
@@ -2065,6 +2148,8 @@ class SettingsManager:
             self._apply_other_model_settings_change()
         if key in ("enable_workflows", "workflow_path"):
             self._apply_workflow_settings_change()
+        if key in ("enable_wildcards", "wildcard_path"):
+            self._apply_wildcard_settings_change()
         if portable_switch_pending:
             self._finalize_portable_switch()
 
