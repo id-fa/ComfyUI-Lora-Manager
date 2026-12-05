@@ -22,6 +22,7 @@ try:  # pragma: no cover - import fallback for pytest collection
     from .py.nodes.create_hook_lora import CreateHookLoraLM
     from .py.nodes.load_image_metadata import LoadImageMetadataLM
     from .py.nodes.metadata_overwrite import MetadataOverwriteLM
+    from .py.nodes.model_sampling_preset import ModelSamplingPresetLM
     from .py.metadata_collector import init as init_metadata_collector
 except (
     ImportError
@@ -61,6 +62,7 @@ except (
     from py.nodes.create_hook_lora import CreateHookLoraLM
     from py.nodes.load_image_metadata import LoadImageMetadataLM
     from py.nodes.metadata_overwrite import MetadataOverwriteLM
+    from py.nodes.model_sampling_preset import ModelSamplingPresetLM
     from py.metadata_collector import init as init_metadata_collector
 
 NODE_CLASS_MAPPINGS = {
@@ -86,6 +88,7 @@ NODE_CLASS_MAPPINGS = {
     LoraTriggerWordsLM.NAME: LoraTriggerWordsLM,
     CreateHookLoraLM.NAME: CreateHookLoraLM,
     MetadataOverwriteLM.NAME: MetadataOverwriteLM,
+    ModelSamplingPresetLM.NAME: ModelSamplingPresetLM,
     LoadImageMetadataLM.NAME: LoadImageMetadataLM,
 }
 

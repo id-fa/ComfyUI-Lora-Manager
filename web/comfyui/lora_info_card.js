@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { sanitizeDescriptionHtml } from "./description_html.js";
 import { createFloatingPanel } from "./floating_panel.js";
 import { ensureLmStyles } from "./lm_styles_loader.js";
 import { findLoraIndex } from "./lora_selection.js";
@@ -23,6 +24,7 @@ import {
 import { openLoraQuickPanel } from "./lora_quick_panel.js";
 import { LoraInfoCardBlocks } from "./lora_info_card_blocks.js";
 import { LoraInfoCardCurve } from "./lora_info_card_curve.js";
+import { applyNodeInfoCardTheme, nodeInfoCardThemeKey } from "./lora_info_card_theme.js";
 import { rowFollowsCurve } from "./lora_curve_row.js";
 
 const PANEL_GAP = 10;
@@ -39,37 +41,7 @@ function el(tag, className, text) {
   return element;
 }
 
-export function sanitizeDescriptionHtml(value) {
-  const documentNode = new DOMParser().parseFromString(String(value || ""), "text/html");
-  documentNode.querySelectorAll("script, style, iframe, object, embed, link, meta, base, form, input, button, svg, math")
-    .forEach((element) => element.remove());
-  documentNode.querySelectorAll("*").forEach((element) => {
-    for (const attribute of [...element.attributes]) {
-      const name = attribute.name.toLowerCase();
-      if (name.startsWith("on")) {
-        element.removeAttribute(attribute.name);
-        continue;
-      }
-      if (name === "style") {
-        const color = element.style.color;
-        const backgroundColor = element.style.backgroundColor;
-        element.removeAttribute(attribute.name);
-        if (color) element.style.color = color;
-        if (backgroundColor) element.style.backgroundColor = backgroundColor;
-        continue;
-      }
-      if (name !== "href" && name !== "src") continue;
-      const url = attribute.value.trim();
-      const safe = /^(https?:|mailto:)/i.test(url) || /^(#|\/(?!\/)|\.{1,2}\/)/.test(url);
-      if (!safe) element.removeAttribute(attribute.name);
-    }
-    if (element.tagName === "A") {
-      element.setAttribute("target", "_blank");
-      element.setAttribute("rel", "noopener noreferrer nofollow");
-    }
-  });
-  return documentNode.body.innerHTML;
-}
+export { sanitizeDescriptionHtml } from "./description_html.js";
 
 export function getInfoCardCanvasScale(canvas) {
   const rawScale = Number(canvas?.ds?.scale);
@@ -129,6 +101,7 @@ export class LoraInfoCard {
     }
     this.followFrame = null;
     this.userMoved = false;
+    this.nodeThemeKey = null;
     this.panel = null;
     this.notesDraft = null;
     this.originalNotes = "";
@@ -200,6 +173,7 @@ export class LoraInfoCard {
 
   followAnchor() {
     if (!this.panel?.isOpen()) return;
+    this.syncNodeTheme();
     const scale = getInfoCardCanvasScale(app.canvas);
     this.panel.setScale(scale);
     if (!this.userMoved) {
@@ -216,6 +190,23 @@ export class LoraInfoCard {
       this.panel.setPosition(position.left, position.top);
     }
     this.followFrame = requestAnimationFrame(() => this.followAnchor());
+  }
+
+  /**
+   * Tint the card with the node's own colours (right-click → Colors): the
+   * header follows the node title colour and the body takes a wash of the node
+   * background, so a coloured node no longer sits next to a theme-coloured
+   * card. Re-applied only when the node colours change, which keeps the
+   * per-frame follow cheap while still tracking a colour edit made with the
+   * card open.
+   */
+  syncNodeTheme() {
+    const element = this.panel?.element;
+    if (!element) return;
+    const key = nodeInfoCardThemeKey(this.node);
+    if (key === this.nodeThemeKey) return;
+    applyNodeInfoCardTheme(element, this.node);
+    this.nodeThemeKey = key;
   }
 
   buildLoading() {
