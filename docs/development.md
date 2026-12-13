@@ -20,8 +20,8 @@ pytest
 Run one file or test:
 
 ```bash
-pytest tests/test_recipes.py
-pytest tests/test_recipes.py::test_function_name
+pytest tests/services/test_recipe_services.py
+pytest tests/services/test_recipe_services.py::test_save_recipe_video_stores_workflow_in_recipe_json
 ```
 
 Generate backend coverage reports:
@@ -83,7 +83,7 @@ After adding user-facing strings to `locales/en.json`, synchronize translation k
 python scripts/sync_translation_keys.py
 ```
 
-Keep the maintained JSON layout. New untranslated values in other locales are expected to remain `[TODO: Translate]` placeholders until the feature owner requests translations.
+Keep the maintained JSON layout. New untranslated values in other locales are expected to remain `[TODO: Translate]` placeholders until the feature owner requests translations. Community-maintained locales (currently `he` and `ar`, see `docs/i18n-translation-guidelines.md`) never get a translation pass: their placeholders are stripped at load time and render as the embedded English.
 
 ## Windows-only bug reports
 

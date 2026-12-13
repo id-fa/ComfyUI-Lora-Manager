@@ -4,10 +4,26 @@ This document is the canonical set of conventions for translating LoRA Manager U
 It applies to **human translators and AI agents** alike. Read it before editing anything in
 `locales/`.
 
-Source of truth: `locales/en.json` (10 locales, 2661 leaf keys; all locales share the exact
+Source of truth: `locales/en.json` (11 locales, 2676 leaf keys; all locales share the exact
 same key structure).
 
-Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
+Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL), `ar` (RTL).
+
+**Community-maintained locales: `he` and `ar`.** This project does not translate them; their
+existing translations are accepted as they are. New or reworded English strings stay
+`[TODO: Translate] <English>` in those files (the sync script maintains them), and the marker is
+stripped at load time — in the web UI (`static/js/i18n/todoPlaceholders.js`), in the server-rendered
+templates (`py/services/server_i18n.py`) and in the ComfyUI widget layer (`web/comfyui/i18n.js`) —
+so untranslated strings render in English instead of showing the placeholder. The list also lives
+in `COMMUNITY_MAINTAINED_LOCALES` in `scripts/sync_translation_keys.py`; a locale must be added in
+both places (and to the sync targets). Do not add Hebrew or Arabic renderings to the §2 term
+tables, and never translate `he`/`ar` as part of a translation pass.
+
+A community-maintained locale may keep a translation that no longer matches a reworded English
+source: there is no review pass to catch it, and the accepted trade-off is an occasional
+out-of-date label rather than blocking on a language the maintainers cannot read. The status
+entries further down say "all locales" for the in-house set of the time they were written; they
+predate this policy.
 
 > **Status (2026-08 sweep):** a full audit was executed and the terminology, placeholder,
 > stale-text, and untranslated-block fixes described in §2–§6 were applied across all locales
@@ -403,12 +419,72 @@ Locales: `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `fr`, `de`, `es`, `ru`, `he` (RTL).
 > fallbacks moved with them; the nine locales already used `...` for the search placeholder).
 > No `[TODO: Translate]` placeholder remains.
 
+> **Status (2026-12, sampling preset overrides):** the recommended preset became editable per
+> field and the ComfyUI node learned to report substitutions, adding 7 web keys
+> (`saveRecommended` / `savedRecommended` / `saveRecommendedFailed` / `restoreField` /
+> `restoreFieldValue` / `restoreAll` / `editedFields`) and 12 node keys under
+> `loraManager.samplingPreset` (`noCustomPreset` / `noRecommendedPreset` / `overrideFailed` /
+> `overrideSaved` / `restoreButton` / `restoreFailed` / `restored` / `restoring` /
+> `samplerSubstituted` / `schedulerSubstituted` / `updateFailed` / `updated`). All are
+> translated in the same pass: 9 locales for the web UI, 8 for the ComfyUI catalog (no `he`
+> there). `restoreFieldValue` keeps `{value}` as the inferred value and `editedFields` keeps
+> `{count}`; the node's substituted-value strings keep `{value}` (recommended name) and
+> `{replacement}` (installed name), and those two names are never translated. No
+> `[TODO: Translate]` placeholder remains.
+
 > **Status (2026-12, verify-all duplicate hashes):** the duplicates banner gained a
 > **Verify All Hashes** action that runs the existing per-group verification over every
 > unverified group, so 8 keys were added — `duplicates.verifyAll` / `.verifyAllTooltip` /
 > `.verifyingAll` and the five `toast.models.verificationAll*` toasts — and translated in all
 > 9 locales in the same pass (renderings in §2, "Duplicates manager"). No
 > `[TODO: Translate]` placeholder remains.
+
+> **Status (2026-12, license permission filters):** the filter panel's License section gained
+> a collapsible "More Permissions" group for four fine-grained CivitAI permissions, adding 9
+> keys (`header.filter.morePermissions`, `.sellModel`, `.sellModelTooltip`,
+> `.generationServices`, `.generationServicesTooltip`, `.createMerges`,
+> `.createMergesTooltip`, `.mergeRelicense`, `.mergeRelicenseTooltip`). Renderings reuse each
+> locale's existing `modals.model.license.*` vocabulary: Verkauf / vente / venta / продажа /
+> 販売 / 판매 / 出售 / מכירה for selling, Generierungsdienste / services de génération /
+> servicios de generación / сервисы генерации / 生成サービス / 생성 서비스 / 生成服务 /
+> שירותי יצירה for generation services, Zusammenführungen / fusions / fusiones /
+> объединения / マージ / 병합 / 合并 / מיזוגים for merges, and Berechtigungen / autorisations /
+> permisos / права / 権限 / 권한 / 权限 · 授權 / הרשאות for permissions. All 9 locales are
+> translated, so no `[TODO: Translate]` placeholder remains.
+
+> **Status (2026-12, trigger-word glosses):** the ComfyUI tag widget gained inline "meanings" —
+> short read-only translations of trigger words, fetched from Google Translate only while the
+> user shows them. This is the **ComfyUI catalog only** (`locales/<lang>/main.json`, the eight
+> locales described in `docs/comfyui-i18n.md`); the flat web-UI files are untouched. The feature
+> shipped 12 `loraManager.tagsWidget.*` keys (`glossClose`, `glossLoading`, `glossSameText`,
+> `glossShortUnavailable`, `glossSource`, `glossUnknown`, `glossUnavailable`,
+> `glossUnavailableCount`, `hideGloss`, `showGloss`, `viewGloss`, `retryGloss`) and the pass also
+> filled two holes it left in the host-read layer: the settings dialog entry
+> `loramanager_trigger_gloss_target_language` (name, tooltip, 14 language-option labels) and the
+> `settingsCategories."Trigger Gloss"` group heading had not been added to any catalog. Renderings
+> in §2, "Trigger-word glosses". `glossUnavailableCount` had been inserted after `glossUnknown`,
+> which made `locales/en/main.json` stale for `sync_comfyui_locale_keys.py`; the key is back in
+> canonical (sorted) order. No `[TODO: Translate]` placeholder remains in the ComfyUI tree, and
+> `he`/`ar` need no entry because they have no ComfyUI catalogs.
+
+> **Status (2026-12, trigger-word gloss provider errors):** the gloss provider selector added
+> four error strings (`glossLlmNotConfigured`, `glossLlmUnavailable`,
+> `glossProviderUnavailable`, `glossRateLimited`) and the group editor added
+> `groupActiveCount`; all five shipped as `[TODO: Translate]` in the eight ComfyUI catalogs
+> and are now translated there, so the tree has no placeholder left (`he`/`ar` have no
+> ComfyUI catalogs). The error copy names the web-UI setting the user has to open, so it
+> reuses each locale's `settings.aiProvider.title` noun; `groupActiveCount` reuses each
+> locale's `loraManager.widget.activeCountOn` rendering verbatim (same `{active}/{total}`
+> fragment). Renderings in §2, "Trigger-word glosses". No `en` change, so
+> `sync_comfyui_locale_keys.py` stays satisfied.
+
+> **Status (2026-12, trigger gloss provider settings entry):** the gloss provider setting
+> (`loramanager.trigger_gloss_provider`) never got a `settings.json` entry, so its name,
+> tooltip and both option labels stayed English in every ComfyUI locale. The entry now ships
+> in the eight ComfyUI settings catalogs: the name/tooltip reuse each locale's trigger-word
+> and meaning nouns, and the labels are "Google Translate" (brand, Latin per R3) and that
+> locale's AI Provider noun. Renderings in §2, "Trigger-word glosses". No `main.json` change,
+> so `sync_comfyui_locale_keys.py` stays satisfied, and `--strict` finds no placeholder.
 
 ---
 
@@ -1445,12 +1521,16 @@ in each locale (zh-CN 步数/采样器/调度器, zh-TW 步數/取樣器/排程�
 
 - The two mode buttons sit in one segmented control, so **Recommended** / **Custom** are the
   adjectives that fit the header, not the "Recommended preset" sentence.
-- The save button is icon-only; `create` / `editCustom` are its tooltips and carry the full noun
-  (zh-CN 创建 / 编辑自定义预设, fr Créer / Modifier le préréglage personnalisé, …).
-  `saveCustom` is byte-identical to `common.actions.save`, while `update` uses each locale's
-  imperative update verb (Mettre à jour, Aktualisieren, Actualizar, Обновить, עדכן) instead of
-  the `modelCard.badges.update` badge noun, because the button overwrites an existing custom
+- The action button is mode-aware: in recommended mode `saveRecommended` /
+  `savedRecommended` / `saveRecommendedFailed` cover editing the recommended preset in place,
+  and `restoreField` / `restoreAll` revert to the inferred value, with `restoreFieldValue`
+  carrying that value in the tooltip (`{value}`). In custom mode `saveCustom` is
+  byte-identical to `common.actions.save`, while `update` uses each locale's imperative
+  update verb (Mettre à jour, Aktualisieren, Actualizar, Обновить, עדכן) instead of the
+  `modelCard.badges.update` badge noun, because the button overwrites an existing custom
   preset.
+- `editedFields` (`{count}`) is a status-line fragment, not a sentence; it is appended after
+  the inference status with ` · ` in every locale.
 - `sendStandalone` is byte-identical to `toast.general.cannotInteractStandalone` in every
   locale (same sentence, same action).
 - `inferred` / `inferredPartial` carry `{count}` = the number of example images that had
@@ -1460,6 +1540,56 @@ in each locale (zh-CN 步数/采样器/调度器, zh-TW 步數/取樣器/排程�
 - The status line under the header is a fragment, not a sentence (`customSaved` holds
   "this model's metadata" with the §5 metadata noun). `saving` is the button's busy label and
   keeps the ASCII `...` of `common.status.loading`.
+
+### Trigger-word glosses (ComfyUI tag widget)
+
+The ComfyUI tag widget can show a read-only "meaning" beside each trigger word: a short
+translation resolved through Google Translate for the configured target language. The value is
+displayed only — the trigger word, the workflow value and the generated prompt are never
+rewritten — and the whole toolbar is hidden when the effective target language is `en`. These
+strings live in the ComfyUI catalog (`locales/<lang>/main.json`) only; there is no web-UI copy.
+
+| Term | Rendering |
+|---|---|
+| trigger word (reused noun) | zh-CN 触发词 · zh-TW 觸發詞 · ja トリガーワード · ko 트리거 단어 · fr mot-clé · de Trigger Word · es palabra de activación · ru триггерное слово |
+| meaning (the gloss) | zh-CN 含义 · zh-TW 含義 · ja 意味 · ko 의미 · fr signification · de Bedeutung · es significado · ru значение |
+| show meanings / hide meanings (toolbar toggle) | zh-CN 显示含义 / 隐藏含义 · zh-TW 顯示含義 / 隱藏含義 · ja 意味を表示 / 意味を非表示 · ko 의미 표시 / 의미 숨기기 · fr Afficher les significations / Masquer les significations · de Bedeutungen anzeigen / Bedeutungen ausblenden · es Mostrar significados / Ocultar significados · ru Показать значения / Скрыть значения |
+| view meaning (context menu, one tag) | zh-CN 查看含义 · zh-TW 查看含義 · ja 意味を見る · ko 의미 보기 · fr Voir la signification · de Bedeutung anzeigen · es Ver significado · ru Просмотреть значение |
+| resolve again (popover retry button) | zh-CN 重新获取 · zh-TW 重新取得 · ja もう一度取得 · ko 다시 확인 · fr Rechercher à nouveau · de Erneut ermitteln · es Obtener de nuevo · ru Определить заново |
+| gloss target language (settings entry) | zh-CN 触发词含义的目标语言 · zh-TW 觸發詞含義的目標語言 · ja トリガーワードの意味の翻訳先言語 · ko 트리거 단어 의미 대상 언어 · fr Langue cible des significations des mots-clés · de Zielsprache für Trigger-Word-Bedeutungen · es Idioma de destino de los significados de activación · ru Целевой язык значений триггерных слов |
+| gloss provider (settings entry) | zh-CN 触发词含义提供商 · zh-TW 觸發詞含義提供者 · ja トリガーワードの意味のプロバイダー · ko 트리거 단어 의미 제공자 · fr Fournisseur des significations des mots-clés · de Anbieter für Trigger-Word-Bedeutungen · es Proveedor de los significados de palabras de activación · ru Поставщик значений триггерных слов |
+| Trigger Gloss (settings group heading) | zh-CN 触发词含义 · zh-TW 觸發詞含義 · ja トリガーワードの意味 · ko 트리거 단어 의미 · fr Significations des mots-clés · de Trigger-Word-Bedeutungen · es Significados de palabras de activación · ru Значения триггерных слов |
+| AI Provider (the web-UI setting the error copy points at) | zh-CN AI 提供商 · zh-TW AI 提供者 · ja AI プロバイダー · ko AI 제공자 · fr fournisseur d'IA · de KI-Anbieter · es proveedor de IA · ru поставщик ИИ |
+| translation service (Google Translate or the AI provider) | zh-CN 翻译服务 · zh-TW 翻譯服務 · ja 翻訳サービス · ko 번역 서비스 · fr service de traduction · de Übersetzungsdienst · es servicio de traducción · ru сервис перевода |
+| rate limited (provider answered 429) | zh-CN 速率限制 · zh-TW 速率限制 · ja レート制限 · ko 속도 제한 · fr limite de débit · de Ratenlimit · es límite de solicitudes · ru лимит запросов |
+| proxy | zh-CN 代理 · zh-TW 代理 · ja プロキシ · ko 프록시 · fr proxy · de Proxy · es proxy · ru прокси |
+| group member count (`groupActiveCount`) | reuses each locale's `loraManager.widget.activeCountOn` rendering verbatim: zh-CN {active}/{total} 已启用 · zh-TW {active}/{total} 已啟用 · ja {active}/{total} 有効 · ko {active}/{total} 켜짐 · fr {active}/{total} activés · de {active}/{total} aktiv · es {active}/{total} activos · ru {active}/{total} включено |
+
+- `glossSource` is the bare label (Quelle / Origen / Source / ソース / 소스 / Источник / 来源 /
+  來源) because the caller appends ASCII `: Google Translate · <target>`; **Google Translate**
+  stays Latin (R3).
+- `glossLoading` (the busy label and the screen-reader status) keeps the ASCII `...` used by
+  every other loading string in this catalog, even though the English source still carries U+2026.
+- `glossSameText` ("same as the original trigger word") is shown when the provider returns the
+  source text unchanged; it must reuse each locale's trigger-word noun from the table above.
+- `glossShortUnavailable` is the inline chip fallback and must stay short; `glossUnavailable` /
+  `glossUnknown` are the popover sentences (no reliable meaning, plus the "model-specific
+  trigger word" advice).
+- `glossUnavailableCount` is a fragment with `{count}` that is appended to the group summary and
+  joined with ` / `; it is not a sentence (ja/ko put the count first, 件は意味なし / 개는 의미 없음).
+- The four provider-error strings are status sentences, not fragments: they keep the
+  imperative that tells the user what to do next (`Configurez` / `Konfigurieren Sie` /
+  `请…`), and the register follows each catalog (`Sie`, `vous`, `tú`, `请`).
+- `groupActiveCount` is the same `{active}/{total}` fragment as the LoRA row's
+  `widget.activeCountOn`, so the word for "on/enabled" must match that key exactly; only the
+  English source differs ("active" vs "on").
+- The settings entry's 14 option labels are language names rendered **in the UI language**
+  (e.g. de Japanisch, zh 日语), not endonyms; only the label is translated — the stored values
+  (`ui`, `zh-CN`, `ja`, …) and the list itself never change. "Follow ComfyUI language" keeps
+  **ComfyUI** Latin.
+- The provider settings entry has two option labels: **Google Translate** stays Latin (R3) and
+  "AI Provider" reuses each locale's noun from the table above; the stored values (`google`,
+  `ai`) never change.
 
 ---
 
@@ -1567,16 +1697,19 @@ locales (the sibling `creditRequired` has always been translated).
 
 ### Adding a new UI string
 1. Add the key to `locales/en.json` only.
-2. Run `python scripts/sync_translation_keys.py` — it inserts the key into the other 9
-   locales (as a `[TODO: Translate]` placeholder) preserving formatting.
+2. Run `python scripts/sync_translation_keys.py` — it inserts the key into every other
+   locale file (as a `[TODO: Translate]` placeholder) preserving formatting. It also refreshes
+   the embedded English of a placeholder whose source was reworded.
 3. **During feature development, stop here.** While the UI copy is still in flux, leave the
-   `[TODO: Translate]` placeholders as-is — translating churning strings into 9 locales is
+   `[TODO: Translate]` placeholders as-is — translating churning strings into every locale is
    wasted work. Placeholders are a normal intermediate state, not a bug.
 4. Once the wording is final and the feature owner explicitly asks for translations,
-   translate **all** pending `[TODO: Translate]` keys in every locale (not just the latest
-   feature's), applying §1–§3 (placeholders verbatim, Recipe rule, term maps, register).
+   translate **all** pending `[TODO: Translate]` keys in every **maintained** locale (not just
+   the latest feature's), applying §1–§3 (placeholders verbatim, Recipe rule, term maps,
+   register). Skip the community-maintained locales listed at the top of this document — their
+   placeholders are permanent and render as English.
    Find pending keys with: `grep -c "TODO: Translate" locales/*.json`
-5. If the new string contains new terminology, extend §2 tables.
+5. If the new string contains new terminology, extend §2 tables (maintained locales only).
 
 ### Fixing a translation bug
 1. Locate the key (dotted path) in the relevant locale file.
@@ -1585,11 +1718,11 @@ locales (the sibling `creditRequired` has always been translated).
 3. Fix trivially; for normalization sweeps (e.g. "recette" → "Recipe"), do it file-wide for
    the offending keys only — do not touch unrelated lines.
 4. If the bug is in `en.json` itself (R9), fix the source first, then re-sync and update all
-   locales.
+   maintained locales.
 
 ### Verification
 ```bash
-pytest tests/i18n/test_i18n.py     # key parity + JSON validity + JS key references
+pytest tests/i18n                     # key parity, layout, sync refresh, placeholder fallback
 python scripts/sync_translation_keys.py --dry-run   # shows which keys would change; add --verbose for per-key detail
 npm test                           # frontend tests incl. i18n helpers
 ```
