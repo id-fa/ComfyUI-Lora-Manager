@@ -64,6 +64,15 @@ const STRENGTH_STEP_DEFAULT = 0.05;
 const LORA_ACTIVE_FILTERS_AUTOCOMPLETE_SETTING_ID = "loramanager.lora_active_filters_autocomplete";
 const LORA_ACTIVE_FILTERS_AUTOCOMPLETE_DEFAULT = false;
 
+// Order of the Unet Loader's model dropdown. A ComfyUI setting because it only
+// changes how the node lists its options; the loader pool is re-ordered in the
+// browser, so switching applies to open graphs without a restart.
+const UNET_LOADER_MODEL_ORDER_SETTING_ID = "loramanager.unet_loader_model_order";
+const UNET_LOADER_MODEL_ORDER_NEWEST = "newest";
+const UNET_LOADER_MODEL_ORDER_NAME = "name";
+const UNET_LOADER_MODEL_ORDER_DEFAULT = UNET_LOADER_MODEL_ORDER_NAME;
+const unetLoaderModelOrderListeners = new Set();
+
 const OPEN_COMFYUI_SETTINGS_MESSAGE = "lm:open-comfy-settings";
 const OPEN_COMFYUI_SETTINGS_QUERY = "lm_open_settings";
 const COMFYUI_SETTINGS_CHANNEL = "lm:comfyui-settings";
@@ -596,6 +605,32 @@ const getLoraActiveFiltersAutocompletePreference = (() => {
     };
 })();
 
+const getUnetLoaderModelOrderPreference = () => {
+    try {
+        const value = app?.extensionManager?.setting?.get?.(UNET_LOADER_MODEL_ORDER_SETTING_ID);
+        return value === UNET_LOADER_MODEL_ORDER_NAME || value === UNET_LOADER_MODEL_ORDER_NEWEST
+            ? value
+            : UNET_LOADER_MODEL_ORDER_DEFAULT;
+    } catch {
+        return UNET_LOADER_MODEL_ORDER_DEFAULT;
+    }
+};
+
+const onUnetLoaderModelOrderChanged = (listener) => {
+    unetLoaderModelOrderListeners.add(listener);
+    return () => unetLoaderModelOrderListeners.delete(listener);
+};
+
+const notifyUnetLoaderModelOrderChanged = () => {
+    for (const listener of unetLoaderModelOrderListeners) {
+        try {
+            listener();
+        } catch (error) {
+            console.warn("LoRA Manager: Unet Loader model order listener failed", error);
+        }
+    }
+};
+
 // Listeners fired when the node label preference changes, so open graphs can
 // relabel their rows without waiting for a reload.
 const nodeLoraNameDisplayListeners = new Set();
@@ -940,6 +975,19 @@ app.registerExtension({
             },
         },
         {
+            id: UNET_LOADER_MODEL_ORDER_SETTING_ID,
+            name: "Unet Loader model order",
+            type: "combo",
+            options: [
+                { value: UNET_LOADER_MODEL_ORDER_NAME, text: "File name" },
+                { value: UNET_LOADER_MODEL_ORDER_NEWEST, text: "Newest first" },
+            ],
+            defaultValue: UNET_LOADER_MODEL_ORDER_DEFAULT,
+            tooltip: "Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+            category: ["LoRA Manager", "Unet Loader", "Model Order"],
+            onChange: () => notifyUnetLoaderModelOrderChanged(),
+        },
+        {
             id: NEW_TAB_TEMPLATE_ID,
             name: "New Tab Template Workflow",
             type: "combo",
@@ -1140,5 +1188,7 @@ export {
     getLoraActiveFiltersAutocompletePreference,
     getNodeLoraNameDisplayPreference,
     getNodeLoraThumbnailsPreference,
+    getUnetLoaderModelOrderPreference,
+    onUnetLoaderModelOrderChanged,
     setLoraManagerSettingValue,
 };

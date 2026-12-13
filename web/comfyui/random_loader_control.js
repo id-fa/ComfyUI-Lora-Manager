@@ -1,5 +1,9 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import {
+  getUnetLoaderModelOrderPreference,
+  onUnetLoaderModelOrderChanged,
+} from "./settings.js";
 
 const NODE_CONFIGS = {
   "Checkpoint Loader (LoraManager)": {
@@ -15,6 +19,8 @@ const NODE_CONFIGS = {
     // silently resets weight_dtype to its default. Sanitization hands the
     // shifted value back to this widget.
     dtypeWidget: "weight_dtype",
+    // The dropdown order follows the "Unet Loader model order" setting.
+    getOrder: getUnetLoaderModelOrderPreference,
   },
 };
 
@@ -120,6 +126,19 @@ function migrateAllBoundaryWidgets() {
   });
 }
 
+/**
+ * The pool in the order the node's dropdown should list it. The endpoint
+ * returns it sorted by name; "newest" re-sorts by file modification time,
+ * keeping the name order between models with the same timestamp.
+ */
+function orderedPool(config) {
+  const pool = poolCache.get(config.subType) ?? [];
+  if (config.getOrder?.() !== "newest") return pool;
+  return [...pool].sort(
+    (a, b) => (Number(b.modified) || 0) - (Number(a.modified) || 0)
+  );
+}
+
 function applyBaseModelFilter(node, config) {
   const modelWidget = node.widgets?.find(
     (widget) => widget.name === config.modelWidget
@@ -129,7 +148,7 @@ function applyBaseModelFilter(node, config) {
   );
   if (!modelWidget || !baseModelWidget) return;
 
-  const pool = poolCache.get(config.subType) ?? [];
+  const pool = orderedPool(config);
 
   // Migrate against the full pool: separator spelling is independent of the
   // base_model filter, and wired widgets skip the filter entirely below.
@@ -243,6 +262,8 @@ app.registerExtension({
 
   async setup() {
     await refreshPoolCache();
+    // Re-list open loader nodes as soon as the order setting changes.
+    onUnetLoaderModelOrderChanged(() => applyToAllNodes());
   },
 
   beforeRegisterNodeDef(nodeType, nodeData) {

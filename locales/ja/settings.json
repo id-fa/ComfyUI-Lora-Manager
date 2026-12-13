@@ -84,6 +84,14 @@
     "name": "強度調整のステップ",
     "tooltip": "矢印ボタンまたはキーボードで LoRA の強度を調整するときのステップ幅（デフォルト：0.05）"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "[TODO: Translate] Unet Loader model order",
+    "tooltip": "[TODO: Translate] Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "[TODO: Translate] Newest first",
+      "File name": "[TODO: Translate] File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "ノードの LoRA ラベル",
     "tooltip": "LoRA ローダー、スタッカー、Hook LoRA 作成、プール、ランダマイザー、WanVideo LoRA 選択の各ノードで、LoRA 行をディスク上のファイル名またはライブラリのモデル名で表示します。複数のファイルで共有されるモデル名には、区別用のプレフィックスが付きます。",

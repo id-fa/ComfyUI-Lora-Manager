@@ -84,6 +84,14 @@
     "name": "Шаг изменения силы",
     "tooltip": "Размер шага при изменении силы LoRA стрелками или с клавиатуры (по умолчанию: 0.05)"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "[TODO: Translate] Unet Loader model order",
+    "tooltip": "[TODO: Translate] Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "[TODO: Translate] Newest first",
+      "File name": "[TODO: Translate] File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "Метка LoRA на узле",
     "tooltip": "Подписывать строки LoRA на узлах Загрузчик LoRA, Стекинг LoRA, Создание Hook LoRA, Пул LoRA, Случайный выбор LoRA и Выбор LoRA WanVideo именем файла на диске или именем модели из библиотеки. Имена моделей, общие для нескольких файлов, получают различающий префикс.",

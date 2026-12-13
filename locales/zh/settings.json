@@ -84,6 +84,14 @@
     "name": "强度调整步长",
     "tooltip": "通过箭头按钮或键盘调整 LoRA 强度时的步长（默认：0.05）"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "[TODO: Translate] Unet Loader model order",
+    "tooltip": "[TODO: Translate] Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "[TODO: Translate] Newest first",
+      "File name": "[TODO: Translate] File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "节点上的 LoRA 标签",
     "tooltip": "在 LoRA 加载器、LoRA 堆叠器、创建 Hook LoRA、LoRA 池、LoRA 随机选择器和 WanVideo LoRA 选择节点上，用磁盘文件名或模型库中的模型名标记 LoRA 行。多个文件共享同一模型名时会加上区分前缀。",

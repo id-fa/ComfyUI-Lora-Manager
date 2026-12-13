@@ -147,7 +147,9 @@ class CheckpointRoutes(BaseModelRoutes):
         Backing data for the Checkpoint/Unet Loader nodes'
         control_after_generate feature: the front-end filters the
         ckpt_name/unet_name combo options by base_model using this pool, so
-        randomize mode picks within the narrowed set.
+        randomize mode picks within the narrowed set. Items are sorted by name
+        and carry the file modification time so the front-end can offer a
+        newest-first order (the Unet Loader model order setting).
         """
         try:
             sub_type = request.query.get("sub_type", "checkpoint")
@@ -156,7 +158,7 @@ class CheckpointRoutes(BaseModelRoutes):
             scanner = await ServiceRegistry.get_checkpoint_scanner()
             cache = await scanner.get_cached_data()
             model_roots = scanner.get_model_roots()
-            items: List[Dict[str, str]] = []
+            items: List[Dict[str, Any]] = []
             for item in cache.raw_data:
                 if item.get("sub_type") != sub_type:
                     continue
@@ -169,6 +171,7 @@ class CheckpointRoutes(BaseModelRoutes):
                         {
                             "name": formatted_name,
                             "base_model": item.get("base_model", "") or "",
+                            "modified": float(item.get("modified", 0.0) or 0.0),
                         }
                     )
             items.sort(key=lambda x: x["name"])

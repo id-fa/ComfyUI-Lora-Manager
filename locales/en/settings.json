@@ -84,6 +84,14 @@
     "name": "Strength Adjustment Step",
     "tooltip": "Step size for adjusting LoRA strength via arrow buttons or keyboard (default: 0.05)"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "Unet Loader model order",
+    "tooltip": "Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "Newest first",
+      "File name": "File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "Node LoRA label",
     "tooltip": "Label LoRA rows on the LoRA Loader, Stacker, Create Hook LoRA, Pool, Randomizer and WanVideo Lora Select nodes with the on-disk file name or with the library model name. Model names shared by several files gain a distinguishing prefix.",

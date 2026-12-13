@@ -9,8 +9,18 @@ const state = vi.hoisted(() => {
     graph: { onConfigure: null, nodes: [] },
     registerExtension: vi.fn(),
     fetchApi: vi.fn(),
+    modelOrder: "name",
+    modelOrderListeners: new Set(),
   };
 });
+
+vi.mock("../../../web/comfyui/settings.js", () => ({
+  getUnetLoaderModelOrderPreference: () => state.modelOrder,
+  onUnetLoaderModelOrderChanged: (listener) => {
+    state.modelOrderListeners.add(listener);
+    return () => state.modelOrderListeners.delete(listener);
+  },
+}));
 
 vi.mock(state.APP_MODULE, () => ({
   app: {
@@ -113,6 +123,7 @@ beforeEach(() => {
   state.graph.onConfigure = null;
   state.graph.nodes = [];
   state.graph.__loraManagerConfigureHooked = false;
+  state.modelOrder = "name";
   state.fetchApi.mockReset();
   state.fetchApi.mockResolvedValue({
     ok: true,
@@ -251,6 +262,98 @@ describe("extension graph configure hook", () => {
 
     expect(controlWidget(node).value).toBe("fixed");
     expect(dtypeWidget(node).value).toBe("fp8_e4m3fn");
+  });
+});
+
+describe("Unet Loader model order setting", () => {
+  const POOL = [
+    { name: "a_old.safetensors", base_model: "Flux.1 D", modified: 100 },
+    { name: "b_new.safetensors", base_model: "Flux.1 D", modified: 300 },
+    { name: "c_same.safetensors", base_model: "Chroma", modified: 200 },
+    { name: "d_same.safetensors", base_model: "Flux.1 D", modified: 200 },
+    { name: "e_undated.safetensors", base_model: "Flux.1 D" },
+  ];
+
+  function optionValues(node, name) {
+    return node.widgets.find((widget) => widget.name === name).options.values;
+  }
+
+  async function createNodes(...nodes) {
+    state.fetchApi.mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: POOL }),
+    });
+    const extension = state.registerExtension.mock.calls.map(
+      (call) => call[0]
+    )[0];
+    await extension.setup();
+    state.graph.nodes = nodes;
+    for (const node of nodes) {
+      const nodeType = { comfyClass: node.comfyClass, prototype: {} };
+      extension.beforeRegisterNodeDef(nodeType, {});
+      nodeType.prototype.onNodeCreated.call(node);
+    }
+  }
+
+  it("lists Unet Loader models newest first", async () => {
+    state.modelOrder = "newest";
+    const node = makeUnetNode();
+
+    await createNodes(node);
+
+    expect(optionValues(node, "unet_name")).toEqual([
+      "b_new.safetensors",
+      "c_same.safetensors",
+      "d_same.safetensors",
+      "a_old.safetensors",
+      "e_undated.safetensors",
+    ]);
+  });
+
+  it("lists Unet Loader models by file name when the setting says so", async () => {
+    const node = makeUnetNode();
+
+    await createNodes(node);
+
+    expect(optionValues(node, "unet_name")).toEqual(POOL.map((m) => m.name));
+  });
+
+  it("keeps the order within a base_model filter", async () => {
+    state.modelOrder = "newest";
+    const node = makeUnetNode();
+    node.widgets.find((widget) => widget.name === "base_model").value =
+      "Flux.1 D";
+
+    await createNodes(node);
+
+    expect(optionValues(node, "unet_name")).toEqual([
+      "b_new.safetensors",
+      "d_same.safetensors",
+      "a_old.safetensors",
+      "e_undated.safetensors",
+    ]);
+  });
+
+  it("leaves the Checkpoint Loader in file name order", async () => {
+    state.modelOrder = "newest";
+    const node = makeCheckpointNode();
+
+    await createNodes(node);
+
+    expect(optionValues(node, "ckpt_name")).toEqual(POOL.map((m) => m.name));
+  });
+
+  it("re-lists open nodes when the setting changes, keeping the selection", async () => {
+    const node = makeUnetNode();
+    await createNodes(node);
+    const widget = node.widgets.find((w) => w.name === "unet_name");
+    widget.value = "d_same.safetensors";
+
+    state.modelOrder = "newest";
+    for (const listener of state.modelOrderListeners) listener();
+
+    expect(widget.options.values[0]).toBe("b_new.safetensors");
+    expect(widget.value).toBe("d_same.safetensors");
   });
 });
 

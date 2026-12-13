@@ -39,7 +39,12 @@ def routes(tmp_path, monkeypatch):
     missing = tmp_path / "missing.safetensors"  # referenced but never created
 
     raw_data = [
-        {"sub_type": "checkpoint", "file_path": str(existing), "base_model": "Flux.1 D"},
+        {
+            "sub_type": "checkpoint",
+            "file_path": str(existing),
+            "base_model": "Flux.1 D",
+            "modified": 1700000000.5,
+        },
         {"sub_type": "checkpoint", "file_path": str(missing), "base_model": "SDXL 1.0"},
         {
             "sub_type": "diffusion_model",
@@ -60,7 +65,13 @@ async def test_loader_pool_checkpoint_subtype(routes):
     assert response.status == 200
     payload = json.loads(response.text)
     assert payload == {
-        "items": [{"name": "flux.safetensors", "base_model": "Flux.1 D"}]
+        "items": [
+            {
+                "name": "flux.safetensors",
+                "base_model": "Flux.1 D",
+                "modified": 1700000000.5,
+            }
+        ]
     }
 
 
@@ -71,7 +82,10 @@ async def test_loader_pool_diffusion_model_subtype(routes):
     assert response.status == 200
     payload = json.loads(response.text)
     assert payload == {
-        "items": [{"name": "flux.safetensors", "base_model": "Flux.1 D"}]
+        # A cache entry without a modification time reports 0.0.
+        "items": [
+            {"name": "flux.safetensors", "base_model": "Flux.1 D", "modified": 0.0}
+        ]
     }
 
 
@@ -80,7 +94,13 @@ async def test_loader_pool_default_subtype_is_checkpoint(routes):
     assert response.status == 200
     payload = json.loads(response.text)
     assert payload == {
-        "items": [{"name": "flux.safetensors", "base_model": "Flux.1 D"}]
+        "items": [
+            {
+                "name": "flux.safetensors",
+                "base_model": "Flux.1 D",
+                "modified": 1700000000.5,
+            }
+        ]
     }
 
 

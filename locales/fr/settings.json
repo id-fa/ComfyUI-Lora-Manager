@@ -84,6 +84,14 @@
     "name": "Incrément d'ajustement de la force",
     "tooltip": "Taille de l'incrément pour ajuster la force des LoRA avec les boutons fléchés ou le clavier (par défaut : 0.05)"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "[TODO: Translate] Unet Loader model order",
+    "tooltip": "[TODO: Translate] Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "[TODO: Translate] Newest first",
+      "File name": "[TODO: Translate] File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "Libellé LoRA des nœuds",
     "tooltip": "Libelle les lignes de LoRA des nœuds Chargeur LoRA, Empileur LoRA, Créer un Hook LoRA, Réserve LoRA, Sélecteur aléatoire LoRA et Sélection LoRA WanVideo avec le nom du fichier sur le disque ou avec le nom du modèle dans la bibliothèque. Les noms de modèles partagés par plusieurs fichiers reçoivent un préfixe distinctif.",

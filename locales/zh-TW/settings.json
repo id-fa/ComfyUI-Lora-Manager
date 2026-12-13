@@ -84,6 +84,14 @@
     "name": "強度調整步長",
     "tooltip": "透過箭頭按鈕或鍵盤調整 LoRA 強度時的步長（預設：0.05）"
   },
+  "loramanager_unet_loader_model_order": {
+    "name": "[TODO: Translate] Unet Loader model order",
+    "tooltip": "[TODO: Translate] Order of the model dropdown on the Unet Loader (LoraManager) node: newest first by file modification time, or alphabetically by file name. The same order drives control_after_generate increment and decrement.",
+    "options": {
+      "Newest first": "[TODO: Translate] Newest first",
+      "File name": "[TODO: Translate] File name"
+    }
+  },
   "loramanager_node_lora_name_display": {
     "name": "節點 LoRA 標籤",
     "tooltip": "在 LoRA 載入器、LoRA 堆疊器、建立 Hook LoRA、LoRA 池、LoRA 隨機選擇器與 WanVideo LoRA 選擇節點上，以磁碟上的檔案名稱或模型庫中的模型名稱標示 LoRA 列。多個檔案共用同一模型名稱時會加上區分用的前綴。",
