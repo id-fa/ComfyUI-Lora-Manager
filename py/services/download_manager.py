@@ -45,8 +45,15 @@ from ..utils.paid_access import (
     parse_civitai_timestamp,
 )
 from ..utils.file_utils import calculate_sha256, calculate_autov3, detect_media_extension, reconcile_media_extension
+from ..utils.root_paths import is_same_or_child_path
 from ..utils.preview_selection import resolve_mature_threshold, select_preview_media
-from ..utils.utils import calculate_filename_for_model, decode_percent_encoded_filename, fit_stem_to_path_budget, sanitize_folder_name
+from ..utils.utils import (
+    calculate_filename_for_model,
+    decode_percent_encoded_filename,
+    fit_stem_to_path_budget,
+    sanitize_folder_name,
+    sanitize_priority_tag_path,
+)
 from ..utils.exif_utils import ExifUtils
 from ..utils.metadata_manager import MetadataManager
 from ..utils.sidecar_paths import get_metadata_path, get_preview_dir, get_preview_path
@@ -93,6 +100,12 @@ DEFAULT_RATE_LIMIT_RETRY_AFTER_SECONDS = 60
 # File types that are never the intended download target even when CivitAI
 # marks them primary — configs/archives/workflows are auxiliary artifacts.
 NON_DOWNLOADABLE_PRIMARY_TYPES = ("Config", "Archive", "Workflow", "Training Data")
+
+# In-memory download states that still have a live worker task (or one that
+# can still be cancelled) behind them.
+ACTIVE_DOWNLOAD_STATUSES = frozenset(
+    {"queued", "waiting", "downloading", "paused", "cancelling"}
+)
 
 
 def _other_models_disabled_response() -> Dict[str, Any]:
@@ -1148,6 +1161,44 @@ class DownloadManager:
                     exc,
                 )
 
+    async def _is_target_file_complete(
+        self,
+        save_path: str,
+        metadata,
+        download_id: Optional[str] = None,
+    ) -> bool:
+        """Check whether ``save_path`` on disk already holds the complete file.
+
+        Uses the CivitAI SHA256 when available so a transfer failure (for
+        example aria2 error 13 when a concurrent writer finished and removed
+        the ``.aria2`` control file) is not reported as a failed download of a
+        perfectly good file.  Falls back to an exact ``total_bytes`` size check
+        only when no ``.aria2`` control file indicates an unfinished download.
+        """
+        if not save_path or not os.path.isfile(save_path):
+            return False
+
+        expected_sha256 = (getattr(metadata, "sha256", "") or "").strip().lower()
+        if expected_sha256:
+            try:
+                actual_sha256 = await calculate_sha256(save_path)
+            except Exception as exc:
+                logger.debug("Failed to hash existing target %s: %s", save_path, exc)
+                return False
+            return bool(actual_sha256) and actual_sha256.lower() == expected_sha256
+
+        if os.path.exists(f"{save_path}.aria2"):
+            return False
+
+        info = self._active_downloads.get(download_id) if download_id else None
+        total_bytes = info.get("total_bytes") if isinstance(info, dict) else None
+        if isinstance(total_bytes, (int, float)) and total_bytes > 0:
+            try:
+                return os.path.getsize(save_path) == int(total_bytes)
+            except OSError:
+                return False
+        return False
+
     async def _cleanup_cancelled_download_files(
         self,
         download_id: str,
@@ -2132,9 +2183,8 @@ class DownloadManager:
                 if isinstance(model_info, dict)
                 else []
             )
-            # excluded_base_models is already validated against the merged
-            # base-model vocabulary by the settings manager, so membership in
-            # the user exclusion list is sufficient here.
+            # The settings manager preserves unrecognized values so a stale
+            # base-model catalog cannot silently remove configured exclusions.
             if isinstance(base_model_value, str) and base_model_value in excluded_base_models:
                 file_name = ""
                 files = version_info.get("files")
@@ -2407,7 +2457,7 @@ class DownloadManager:
                 # Security: validate path containment after joining
                 resolved_dir = os.path.abspath(os.path.normpath(save_dir))
                 base_dir = os.path.abspath(os.path.normpath(base_save_dir))
-                if not resolved_dir.startswith(base_dir + os.sep) and resolved_dir != base_dir:
+                if not is_same_or_child_path(resolved_dir, base_dir):
                     logger.warning(
                         "Path traversal detected: %s escapes %s",
                         resolved_dir, base_dir,
@@ -2871,16 +2921,24 @@ class DownloadManager:
         # Get model tags
         model_tags = model_info.get("tags", [])
 
-        first_tag = settings_manager.resolve_priority_tag_for_model(
+        tag_resolution = settings_manager.resolve_tag_for_model(
             model_tags, model_type
         )
+        first_tag = tag_resolution.value
 
         if not first_tag:
             first_tag = "no tags"  # Default if no tags available
 
-        # Tags come straight from CivitAI, so sanitize the value before it
-        # becomes a path segment and cap its length (#1119).
-        first_tag = sanitize_folder_name(first_tag, max_length=MAX_PATH_TAG_LENGTH)
+        # Explicit canonicals may describe nested folders. Raw CivitAI and
+        # unsorted-fallback values remain a single sanitized segment (#1119).
+        if tag_resolution.is_priority:
+            first_tag = sanitize_priority_tag_path(
+                first_tag, max_length=MAX_PATH_TAG_LENGTH
+            )
+        else:
+            first_tag = sanitize_folder_name(
+                first_tag, max_length=MAX_PATH_TAG_LENGTH
+            )
 
         # Format the template with available data
         formatted_path = path_template
@@ -2932,8 +2990,10 @@ class DownloadManager:
                     _ = self._path_slots.pop(target_key, None)
 
     def _target_slot_key(self, save_dir: str, metadata) -> str:
-        return os.path.abspath(
-            os.path.join(save_dir, os.path.basename(metadata.file_path))
+        return os.path.normcase(
+            os.path.abspath(
+                os.path.join(save_dir, os.path.basename(metadata.file_path))
+            )
         )
 
     async def _execute_download(
@@ -3171,52 +3231,83 @@ class DownloadManager:
                 if download_id and download_id in self._active_downloads:
                     self._active_downloads[download_id]["status"] = "downloading"
             last_error = None
-            for download_url in download_urls:
-                download_url = normalize_civitai_download_url(download_url)
-                if download_url is None:
-                    continue
-                use_auth = download_url.startswith(CIVITAI_DOWNLOAD_URL_PREFIXES)
-                if transfer_backend == "aria2" and download_id:
-                    await self._persist_aria2_state(
-                        download_id,
-                        extra={
-                            "status": self._active_downloads.get(download_id, {}).get(
-                                "status", "downloading"
-                            ),
-                            "save_path": save_path,
-                            "file_path": save_path,
-                            "url": download_url,
-                        },
-                    )
-                success, result = await self._download_model_file(
-                    download_url,
+            transfer_succeeded = False
+            if not os.path.exists(f"{save_path}.aria2") and (
+                await self._is_target_file_complete(save_path, metadata, download_id)
+            ):
+                logger.info(
+                    "Target file already verified on disk, skipping download: %s",
                     save_path,
-                    backend=transfer_backend,
-                    progress_callback=lambda progress, snapshot=None: (
-                        self._handle_download_progress(
-                            progress,
-                            progress_callback,
-                            snapshot,
-                        )
-                    ),
-                    use_auth=use_auth,
-                    download_id=download_id,
-                    pause_control=pause_control,
                 )
-
-                if success:
-                    break
-
-                last_error = result
-                if transfer_backend == "aria2":
-                    self._reconcile_failed_aria2_partial(save_path)
-                elif os.path.exists(save_path):
-                    try:
-                        os.remove(save_path)
-                    except Exception as e:
-                        logger.warning(
-                            f"Failed to remove incomplete file {save_path}: {e}"
+                transfer_succeeded = True
+            else:
+                for download_url in download_urls:
+                    download_url = normalize_civitai_download_url(download_url)
+                    if download_url is None:
+                        continue
+                    use_auth = download_url.startswith(CIVITAI_DOWNLOAD_URL_PREFIXES)
+                    if transfer_backend == "aria2" and download_id:
+                        await self._persist_aria2_state(
+                            download_id,
+                            extra={
+                                "status": self._active_downloads.get(
+                                    download_id, {}
+                                ).get("status", "downloading"),
+                                "save_path": save_path,
+                                "file_path": save_path,
+                                "url": download_url,
+                            },
                         )
+                    success, result = await self._download_model_file(
+                        download_url,
+                        save_path,
+                        backend=transfer_backend,
+                        progress_callback=lambda progress, snapshot=None: (
+                            self._handle_download_progress(
+                                progress,
+                                progress_callback,
+                                snapshot,
+                            )
+                        ),
+                        use_auth=use_auth,
+                        download_id=download_id,
+                        pause_control=pause_control,
+                    )
+
+                    if success:
+                        transfer_succeeded = True
+                        break
+
+                    last_error = result
+                    if transfer_backend == "aria2":
+                        self._reconcile_failed_aria2_partial(save_path)
+                    elif os.path.exists(save_path):
+                        try:
+                            os.remove(save_path)
+                        except Exception as e:
+                            logger.warning(
+                                f"Failed to remove incomplete file {save_path}: {e}"
+                            )
+
+                if not transfer_succeeded and await self._is_target_file_complete(
+                    save_path, metadata, download_id
+                ):
+                    # Another writer finished the file (e.g. an overlapping
+                    # aria2 gid that removed the .aria2 control file when it
+                    # completed), so this failure is a false negative.
+                    logger.info(
+                        "Transfer reported failure but target file is complete and verified: %s",
+                        save_path,
+                    )
+                    transfer_succeeded = True
+
+            if transfer_succeeded:
+                # A complete file never needs an .aria2 control file; leaving a
+                # stale one behind would make future attempts try to resume it.
+                if transfer_backend == "aria2":
+                    control_path = f"{save_path}.aria2"
+                    if os.path.exists(control_path):
+                        await self._delete_file_with_retries(control_path)
             else:
                 # Clean up files on failure, but preserve .part file for resume
                 cleanup_files = [metadata_path]
@@ -3235,7 +3326,6 @@ class DownloadManager:
                 if transfer_backend == "python" and os.path.exists(part_path):
                     logger.info(f"Preserving partial download for resume: {part_path}")
                 elif transfer_backend == "aria2" and os.path.exists(f"{save_path}.aria2"):
-                    logger.info("Preserving aria2 partial download for resume: %s", save_path)
                     if download_id:
                         await self._persist_aria2_state(
                             download_id,
@@ -3695,6 +3785,20 @@ class DownloadManager:
             progress_callback, normalized_snapshot, rounded_progress
         )
 
+    def has_active_download(self, download_id: str) -> bool:
+        """Return whether ``download_id`` still has a tracked worker task.
+
+        Mirrors the activity check in :meth:`cancel_download` so callers can
+        decide whether a cancel request has anything to stop before issuing it.
+        """
+        if download_id in self._download_tasks:
+            return True
+        download_info = self._active_downloads.get(download_id)
+        return (
+            isinstance(download_info, dict)
+            and download_info.get("status") in ACTIVE_DOWNLOAD_STATUSES
+        )
+
     async def cancel_download(self, download_id: str) -> Dict[str, Any]:
         """Cancel an active download by download_id
 
@@ -3704,18 +3808,28 @@ class DownloadManager:
         Returns:
             Dict: Status of the cancellation operation
         """
+        logger.info("Cancel requested for download %s", download_id)
         await self._restore_persisted_downloads()
 
         if download_id not in self._download_tasks and download_id not in self._active_downloads:
+            logger.info(
+                "Cancel requested for download %s but no active task is tracked",
+                download_id,
+            )
             return {"success": False, "error": "Download task not found"}
 
         download_info = self._active_downloads.get(download_id)
         task = self._download_tasks.get(download_id)
-        active_statuses = {"queued", "waiting", "downloading", "paused", "cancelling"}
+        active_statuses = ACTIVE_DOWNLOAD_STATUSES
         if task is None and (
             not isinstance(download_info, dict)
             or download_info.get("status") not in active_statuses
         ):
+            logger.info(
+                "Cancel requested for download %s but its status is not active (%s)",
+                download_id,
+                download_info.get("status") if isinstance(download_info, dict) else "unknown",
+            )
             return {"success": False, "error": "Download task not found"}
 
         should_cleanup_local_tracking = False
@@ -3733,6 +3847,11 @@ class DownloadManager:
                         not cancel_result.get("success")
                         and cancel_result.get("error") != "Download task not found"
                     ):
+                        logger.warning(
+                            "Cancel failed for download %s: aria2 cancel returned %s",
+                            download_id,
+                            cancel_result.get("error"),
+                        )
                         return cancel_result
                     should_cleanup_local_tracking = True
                 except Exception as exc:
@@ -3744,6 +3863,13 @@ class DownloadManager:
                     should_cleanup_local_tracking = True
             else:
                 should_cleanup_local_tracking = True
+
+            logger.info(
+                "Cancelling download %s (backend=%s, task=%s)",
+                download_id,
+                backend,
+                "present" if task is not None else "absent",
+            )
 
             if task is not None:
                 task.cancel()

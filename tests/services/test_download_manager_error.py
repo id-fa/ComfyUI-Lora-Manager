@@ -1,6 +1,8 @@
 """Error handling and execution tests for DownloadManager."""
 
 import asyncio
+import hashlib
+import logging
 import os
 import zipfile
 from datetime import datetime
@@ -999,6 +1001,37 @@ async def test_cancel_download_still_cancels_local_task_when_aria2_raises(monkey
 
 
 @pytest.mark.asyncio
+async def test_cancel_unknown_download_logs_request(caplog):
+    manager = DownloadManager()
+
+    with caplog.at_level(logging.INFO):
+        result = await manager.cancel_download("missing-download")
+
+    assert result == {"success": False, "error": "Download task not found"}
+    assert "Cancel requested for download missing-download" in caplog.text
+    assert "no active task is tracked" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_has_active_download_tracks_task_and_status():
+    manager = DownloadManager()
+    assert manager.has_active_download("dl") is False
+
+    manager._active_downloads["dl"] = {"status": "downloading"}
+    assert manager.has_active_download("dl") is True
+
+    manager._active_downloads["dl"] = {"status": "completed"}
+    assert manager.has_active_download("dl") is False
+
+    task = asyncio.create_task(asyncio.sleep(60))
+    manager._download_tasks["dl-task"] = task
+    assert manager.has_active_download("dl-task") is True
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+@pytest.mark.asyncio
 async def test_cancel_download_preserves_tracking_when_aria2_returns_error(monkeypatch, tmp_path):
     manager = DownloadManager()
     download_id = "download-queued"
@@ -1949,6 +1982,180 @@ async def test_execute_download_preserves_aria2_partial_pair_on_failure(
     assert result["error"] == "No URI available."
     assert target_path.exists()
     assert (save_dir / "file.safetensors.aria2").exists()
+
+
+def _make_verified_metadata(path: Path, sha256: str):
+    class VerifiedMetadata:
+        def __init__(self):
+            self.file_path = str(path)
+            self.sha256 = sha256
+            self.file_name = path.stem
+            self.preview_url = None
+            self.autov3 = ""
+
+        def generate_unique_filename(self, *_args, **_kwargs):
+            return os.path.basename(self.file_path)
+
+        def update_file_info(self, _path):
+            return None
+
+        def to_dict(self):
+            return {"file_path": self.file_path, "sha256": self.sha256}
+
+    return VerifiedMetadata()
+
+
+class _RecordingScanner:
+    def __init__(self):
+        self.calls = []
+
+    async def add_model_to_cache(self, metadata_dict, relative_path):
+        self.calls.append((metadata_dict, relative_path))
+
+
+@pytest.mark.asyncio
+async def test_execute_download_aria2_false_failure_with_verified_complete_file(
+    monkeypatch, tmp_path
+):
+    """Error 13 after a concurrent writer completed the file must not fail the item."""
+    manager = DownloadManager()
+    settings = get_settings_manager()
+    settings.settings["download_backend"] = "aria2"
+
+    payload = b"complete-model-content-for-error-13-case"
+    expected_sha = hashlib.sha256(payload).hexdigest()
+
+    save_dir = tmp_path / "downloads"
+    save_dir.mkdir()
+    target_path = save_dir / "model.safetensors"
+    control_path = save_dir / "model.safetensors.aria2"
+
+    aria2_error = (
+        f"File {target_path} exists, but a control file(*.aria2) does not exist. "
+        "Download was canceled in order to prevent your file from being truncated to 0."
+    )
+
+    class OverlappingAria2Downloader:
+        async def download_file(
+            self,
+            url,
+            save_path,
+            *,
+            download_id,
+            progress_callback=None,
+            headers=None,
+        ):
+            # Simulate another writer having placed the full file on disk while
+            # a stale/concurrent control file is still present at reconcile time.
+            Path(save_path).write_bytes(payload)
+            Path(f"{save_path}.aria2").write_text("stale-control")
+            return False, aria2_error
+
+    monkeypatch.setattr(
+        download_manager,
+        "get_aria2_downloader",
+        AsyncMock(return_value=OverlappingAria2Downloader()),
+    )
+    monkeypatch.setattr(
+        DownloadManager, "_get_lora_scanner", AsyncMock(return_value=_RecordingScanner())
+    )
+    monkeypatch.setattr(MetadataManager, "save_metadata", AsyncMock(return_value=True))
+
+    result = await manager._execute_download(
+        download_urls=["https://civitai.com/api/download/models/1"],
+        save_dir=str(save_dir),
+        metadata=_make_verified_metadata(target_path, expected_sha),
+        version_info={"images": []},
+        relative_path="",
+        progress_callback=None,
+        model_type="lora",
+        download_id="download-false-neg",
+        transfer_backend="aria2",
+    )
+
+    assert result["success"] is True
+    assert target_path.read_bytes() == payload
+    assert not control_path.exists(), "Stale .aria2 must be removed from verified file"
+    assert await manager._aria2_state_store.get("download-false-neg") is None
+
+
+@pytest.mark.asyncio
+async def test_execute_download_aria2_true_partial_failure_logs_once(
+    monkeypatch, tmp_path, caplog
+):
+    """A genuinely partial failed download keeps its pair and logs once, not twice."""
+    manager = DownloadManager()
+    settings = get_settings_manager()
+    settings.settings["download_backend"] = "aria2"
+
+    save_dir = tmp_path / "downloads"
+    save_dir.mkdir()
+    target_path = save_dir / "model.safetensors"
+    control_path = save_dir / "model.safetensors.aria2"
+    expected_sha = hashlib.sha256(b"complete-model-content").hexdigest()
+    aria2_error = "File exists, but a control file(*.aria2) does not exist"
+
+    class PartialFailingAria2Downloader:
+        async def download_file(
+            self,
+            url,
+            save_path,
+            *,
+            download_id,
+            progress_callback=None,
+            headers=None,
+        ):
+            Path(save_path).write_bytes(b"partial")
+            Path(f"{save_path}.aria2").write_text("control")
+            return False, aria2_error
+
+    monkeypatch.setattr(
+        download_manager,
+        "get_aria2_downloader",
+        AsyncMock(return_value=PartialFailingAria2Downloader()),
+    )
+    manager._active_downloads["download-partial-fail"] = {
+        "status": "downloading",
+        "file_path": str(target_path),
+    }
+
+    with caplog.at_level(logging.INFO, logger="py.services.download_manager"):
+        result = await manager._execute_download(
+            download_urls=["https://civitai.com/api/download/models/1"],
+            save_dir=str(save_dir),
+            metadata=_make_verified_metadata(target_path, expected_sha),
+            version_info={"images": []},
+            relative_path="",
+            progress_callback=None,
+            model_type="lora",
+            download_id="download-partial-fail",
+            transfer_backend="aria2",
+        )
+
+    assert result["success"] is False
+    assert result["error"] == aria2_error
+    assert target_path.read_bytes() == b"partial"
+    assert control_path.exists()
+
+    preserve_logs = [
+        r for r in caplog.records
+        if "Preserving aria2 partial download for resume" in r.getMessage()
+    ]
+    assert len(preserve_logs) == 1
+
+    persisted = await manager._aria2_state_store.get("download-partial-fail")
+    assert persisted is not None
+    assert persisted["status"] == "failed"
+
+
+def test_target_slot_key_uses_normcase(tmp_path):
+    """Slot keys must be normcase-normalized for case-insensitive filesystems."""
+    manager = DownloadManager()
+    metadata = SimpleNamespace(file_path=str(tmp_path / "Model.SafeTensors"))
+    key = manager._target_slot_key(str(tmp_path), metadata)
+    assert key == os.path.normcase(
+        os.path.abspath(os.path.join(str(tmp_path), "Model.SafeTensors"))
+    )
 
 
 @pytest.mark.asyncio

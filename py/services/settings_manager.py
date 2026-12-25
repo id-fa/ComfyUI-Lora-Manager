@@ -47,6 +47,7 @@ from ..utils.settings_paths import (
 )
 from ..utils.tag_priorities import (
     PriorityTagEntry,
+    TagResolution,
     collect_canonical_tags,
     is_civitai_meta_tag,
     is_usable_path_tag,
@@ -114,9 +115,14 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     # page's upscaler sub_type) via hash matching against its bulk catalogue.
     "enable_openmodeldb_api": True,
     "metadata_provider_order": "civitai_archive_sqlite",
+    "bulk_refresh_batch_prefetch": True,
+    "bulk_refresh_concurrency": 4,
     "rate_limit_gate_enabled": True,
     "rate_limit_max_wait_seconds": 300,
     "rate_limit_min_interval_seconds": 0.75,
+    # CivArchive has a much smaller quota than CivitAI; pace it slower so a
+    # bulk refresh does not burn the window and arm a ~30 min cooldown.
+    "rate_limit_civarchive_min_interval_seconds": 2.0,
     "proxy_enabled": False,
     "proxy_host": "",
     "proxy_port": "",
@@ -170,7 +176,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "auto_download_example_images": False,
     "blur_mature_content": True,
     "mature_blur_level": "R",
-    "autoplay_on_hover": False,
+    "autoplay_video_previews": False,
     "card_preview_cycle": True,
     "card_preview_cycle_interval": 2,
     "display_density": "default",
@@ -179,6 +185,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "showcase_layout": "gallery",
     "include_trigger_words": False,
     "compact_mode": False,
+    "tag_sort_order": "",
     "priority_tags": DEFAULT_PRIORITY_TAG_CONFIG.copy(),
     # When enabled, a model with usable tags but no priority-tag match is filed
     # under a single configured name instead of a folder built from its first
@@ -276,6 +283,7 @@ class SettingsManager:
         self._TEMPLATE_PLACEHOLDER_API_KEY = "your_civitai_api_key_here"
         self.settings = self._load_settings()
         self._migrate_setting_keys()
+        self._migrate_autoplay_video_previews()
         self._migrate_anima_lora_block_remap()
         self._ensure_default_settings()
         self._migrate_legacy_libraries()
@@ -1098,6 +1106,19 @@ class SettingsManager:
             logger.info("Migrated legacy setting keys to snake_case")
             self._save_settings()
 
+    def _migrate_autoplay_video_previews(self) -> None:
+        """Preserve playback behavior when replacing the hover-only switch."""
+        legacy_key = "autoplay_on_hover"
+        new_key = "autoplay_video_previews"
+        if legacy_key not in self.settings:
+            return
+
+        if new_key not in self.settings:
+            self.settings[new_key] = not self.settings[legacy_key]
+        del self.settings[legacy_key]
+        logger.info("Migrated video preview autoplay setting")
+        self._save_settings()
+
     def _migrate_anima_lora_block_remap(self) -> None:
         """Normalize the boolean remap switch to its three-state form."""
 
@@ -1557,14 +1578,11 @@ class SettingsManager:
 
         base_models: List[str] = []
         seen = set()
-        allowed = _get_supported_base_models()
         for raw in candidates:
             if not isinstance(raw, str):
                 continue
             token = raw.strip()
-            if not token or token not in allowed:
-                continue
-            if token in seen:
+            if not token or token in seen:
                 continue
             seen.add(token)
             base_models.append(token)
@@ -1789,14 +1807,14 @@ class SettingsManager:
         raw_config = config.get(model_type, "")
         return parse_priority_tag_string(raw_config)
 
-    def resolve_priority_tag_for_model(
+    def resolve_tag_for_model(
         self,
         tags: Sequence[str] | Iterable[str],
         model_type: str,
         *,
         use_unsorted_fallback: bool = True,
-    ) -> str:
-        """Priority tag for a model, else the first usable tag, else "".
+    ) -> TagResolution:
+        """Resolve a model tag and retain whether an explicit priority matched.
 
         ``use_unsorted_fallback`` substitutes the configured folder name at the
         single point where the loop below would have returned a usable tag. It
@@ -1809,7 +1827,7 @@ class SettingsManager:
         entries = self.get_priority_tag_entries(model_type)
         resolved = resolve_priority_tag(tags, entries)
         if resolved:
-            return resolved
+            return TagResolution(resolved, is_priority=True)
 
         # Fall back to the first tag that is usable as a folder name. The raw
         # tag list can contain keyword dumps that would become unusable folders
@@ -1822,9 +1840,24 @@ class SettingsManager:
                 if use_unsorted_fallback and self.get("unsorted_fallback_enabled"):
                     configured = self.get("unsorted_fallback_folder") or ""
                     if isinstance(configured, str) and configured.strip():
-                        return configured.strip()
-                return tag.strip()
-        return ""
+                        return TagResolution(configured.strip(), is_priority=False)
+                return TagResolution(tag.strip(), is_priority=False)
+        return TagResolution("", is_priority=False)
+
+    def resolve_priority_tag_for_model(
+        self,
+        tags: Sequence[str] | Iterable[str],
+        model_type: str,
+        *,
+        use_unsorted_fallback: bool = True,
+    ) -> str:
+        """Priority tag for a model, else the first usable tag, else ""."""
+
+        return self.resolve_tag_for_model(
+            tags,
+            model_type,
+            use_unsorted_fallback=use_unsorted_fallback,
+        ).value
 
     def get_priority_tag_suggestions(self) -> Dict[str, List[str]]:
         suggestions: Dict[str, List[str]] = {}

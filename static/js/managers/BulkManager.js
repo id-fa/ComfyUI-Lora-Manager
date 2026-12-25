@@ -10,6 +10,11 @@ import { RecipeSidebarApiClient, updateRecipeMetadata, extractRecipeId } from '.
 import { MODEL_TYPES, MODEL_CONFIG } from '../api/apiConfig.js';
 import { createBaseModelPicker, inferBaseModelsFromFilepaths } from '../components/shared/BaseModelPicker.js';
 import { getPriorityTagSuggestions } from '../utils/priorityTagHelpers.js';
+import {
+    parseCustomTagSuggestions,
+    renderTagSuggestionGroups,
+    updateTagSuggestionStates,
+} from '../components/shared/TagSuggestions.js';
 import { eventManager } from '../utils/EventManager.js';
 import { translate } from '../utils/i18nHelpers.js';
 import { showConfirmationModal } from '../utils/modalUtils.js';
@@ -22,6 +27,7 @@ import { syncWildcardCardState } from '../utils/wildcardCardState.js';
 export class BulkManager {
     constructor() {
         this.bulkBtn = document.getElementById('bulkOperationsBtn');
+        this.selectAllBtn = document.getElementById('selectAllBtn');
         // Remove bulk panel references since we're using context menu now
         this.bulkContextMenu = null; // Will be set by core initialization
 
@@ -91,7 +97,7 @@ export class BulkManager {
                 copyAll: false,
                 refreshAll: true,
                 checkUpdates: true,
-                moveAll: false,
+                moveAll: true,
                 autoOrganize: true,
                 filenameTemplate: true,
                 deleteAll: true,
@@ -198,6 +204,7 @@ export class BulkManager {
 
         // Initialize bulk mode state in event manager
         eventManager.setState('bulkMode', state.bulkMode || false);
+        this.syncSelectAllButton();
     }
 
     getActiveApiClient() {
@@ -436,6 +443,54 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
+    }
+
+    getSelectableItems() {
+        return (state.virtualScroller?.items || []).filter(item => item?.file_path);
+    }
+
+    areAllVisibleModelsSelected() {
+        const items = this.getSelectableItems();
+        return items.length > 0 && items.every(item => state.selectedModels.has(item.file_path));
+    }
+
+    syncSelectAllButton() {
+        if (!this.selectAllBtn) return;
+
+        const allSelected = state.bulkMode && this.areAllVisibleModelsSelected();
+        const action = allSelected ? 'deselectAll' : 'selectAll';
+        const labelKey = allSelected
+            ? 'loras.controls.selectAll.deselectAll'
+            : 'loras.controls.selectAll.action';
+        const label = translate(
+            labelKey,
+            {},
+            allSelected ? 'Deselect all' : 'Select all'
+        );
+        const title = translate(
+            `loras.controls.selectAll.${action}Title`,
+            {},
+            allSelected ? 'Clear the current selection' : 'Select all filtered models (Ctrl/Cmd+A)'
+        );
+
+        this.selectAllBtn.closest('.control-group')?.classList.toggle('hidden', !state.bulkMode);
+        this.selectAllBtn.disabled = state.bulkMode && this.getSelectableItems().length === 0;
+        this.selectAllBtn.setAttribute('aria-pressed', String(allSelected));
+        this.selectAllBtn.setAttribute('aria-label', title);
+        this.selectAllBtn.title = title;
+        const labelElement = this.selectAllBtn.querySelector('[data-select-all-label]');
+        if (labelElement) labelElement.textContent = label;
+    }
+
+    toggleSelectAllVisibleModels() {
+        if (!state.bulkMode) return;
+
+        if (this.areAllVisibleModelsSelected()) {
+            this.clearSelection();
+        } else {
+            this.selectAllVisibleModels();
+        }
     }
 
     toggleCardSelection(card, extendSelection = false) {
@@ -462,6 +517,7 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
     }
 
     /**
@@ -643,6 +699,7 @@ export class BulkManager {
                 card.classList.remove('selected');
             }
         });
+        this.syncSelectAllButton();
     }
 
     async copyAllModelsSyntax() {
@@ -935,6 +992,7 @@ export class BulkManager {
         }
 
         state.selectedModels.delete(filepath);
+        this.syncSelectAllButton();
     }
 
     selectAllVisibleModels() {
@@ -1420,34 +1478,25 @@ export class BulkManager {
     }
 
     renderBulkSuggestionItems(container, tags) {
-        container.innerHTML = '';
+        renderTagSuggestionGroups(
+            container,
+            {
+                customTags: parseCustomTagSuggestions(state.global?.settings?.tag_sort_order),
+                priorityTags: tags,
+            },
+            this.getBulkExistingTags(),
+            (tag) => this.handleBulkSuggestionClick(tag),
+        );
+    }
 
-        tags.forEach(tag => {
-            const existingTags = this.getBulkExistingTags();
-            const isAdded = existingTags.includes(tag);
-
-            const item = document.createElement('div');
-            item.className = `metadata-suggestion-item ${isAdded ? 'already-added' : ''}`;
-            item.title = tag;
-            item.innerHTML = `
-                <span class="metadata-suggestion-text">${tag}</span>
-                ${isAdded ? '<span class="added-indicator"><i class="fas fa-check"></i></span>' : ''}
-            `;
-
-            if (!isAdded) {
-                item.addEventListener('click', () => {
-                    this.addBulkTag(tag);
-                    const input = document.querySelector('.bulk-metadata-input');
-                    if (input) {
-                        input.value = tag;
-                        input.focus();
-                    }
-                    this.updateBulkSuggestionsDropdown();
-                });
-            }
-
-            container.appendChild(item);
-        });
+    handleBulkSuggestionClick(tag) {
+        this.addBulkTag(tag);
+        const input = document.querySelector('.bulk-metadata-input');
+        if (input) {
+            input.value = tag;
+            input.focus();
+        }
+        this.updateBulkSuggestionsDropdown();
     }
 
     addBulkTag(tag) {
@@ -1519,53 +1568,11 @@ export class BulkManager {
         const dropdown = document.querySelector('.metadata-suggestions-dropdown');
         if (!dropdown) return;
 
-        // Get all current tags
-        const existingTags = this.getBulkExistingTags();
-
-        // Update status of each item in dropdown
-        dropdown.querySelectorAll('.metadata-suggestion-item').forEach(item => {
-            const tagText = item.querySelector('.metadata-suggestion-text').textContent;
-            const isAdded = existingTags.includes(tagText);
-
-            if (isAdded) {
-                item.classList.add('already-added');
-
-                // Add indicator if it doesn't exist
-                let indicator = item.querySelector('.added-indicator');
-                if (!indicator) {
-                    indicator = document.createElement('span');
-                    indicator.className = 'added-indicator';
-                    indicator.innerHTML = '<i class="fas fa-check"></i>';
-                    item.appendChild(indicator);
-                }
-
-                // Remove click event
-                item.onclick = null;
-                item.removeEventListener('click', item._clickHandler);
-            } else {
-                // Re-enable items that are no longer in the list
-                item.classList.remove('already-added');
-
-                // Remove indicator if it exists
-                const indicator = item.querySelector('.added-indicator');
-                if (indicator) indicator.remove();
-
-                // Restore click event if not already set
-                if (!item._clickHandler) {
-                    item._clickHandler = () => {
-                        this.addBulkTag(tagText);
-                        const input = document.querySelector('.bulk-metadata-input');
-                        if (input) {
-                            input.value = tagText;
-                            input.focus();
-                        }
-                        // Update dropdown to show added indicator
-                        this.updateBulkSuggestionsDropdown();
-                    };
-                    item.addEventListener('click', item._clickHandler);
-                }
-            }
-        });
+        updateTagSuggestionStates(
+            dropdown,
+            this.getBulkExistingTags(),
+            (tag) => this.handleBulkSuggestionClick(tag),
+        );
     }
 
     async saveBulkTags(mode = 'append') {
@@ -2333,18 +2340,37 @@ export class BulkManager {
             // Grid origin in scroll-container content coordinates
             const originX = gridRect.left + scrollX;
             const originY = gridRect.top + scrollY;
+            const positions = Array.isArray(vs.positions) ? vs.positions : null;
 
             for (let i = 0; i < vs.items.length; i++) {
                 const filepath = vs.items[i]?.file_path;
                 if (!filepath || visibleFilepaths.has(filepath)) continue;
 
-                const row = Math.floor(i / vs.columnsCount);
-                const col = i % vs.columnsCount;
-
-                const cLeft = originX + col * (vs.itemWidth + vs.columnGap);
-                const cTop = originY + (vs.containerPaddingTop || 0) + row * (vs.itemHeight + (vs.rowGap || 0));
-                const cRight = cLeft + vs.itemWidth;
-                const cBottom = cTop + vs.itemHeight;
+                let cLeft;
+                let cTop;
+                let cRight;
+                let cBottom;
+                const pos = positions ? positions[i] : null;
+                if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+                    // MasonryScroller stores the actual shortest-column
+                    // placement per item; it does not expose the uniform
+                    // row/column fields VirtualScroller uses.
+                    cLeft = originX + pos.left;
+                    cTop = originY + pos.top;
+                    const width = Number.isFinite(pos.width) ? pos.width : vs.itemWidth;
+                    const height = Number.isFinite(pos.height) ? pos.height : 0;
+                    cRight = cLeft + width;
+                    cBottom = cTop + height;
+                } else {
+                    // VirtualScroller uniform row/column grid fallback.
+                    if (!Number.isFinite(vs.itemHeight) || vs.itemHeight <= 0) continue;
+                    const row = Math.floor(i / vs.columnsCount);
+                    const col = i % vs.columnsCount;
+                    cLeft = originX + col * (vs.itemWidth + vs.columnGap);
+                    cTop = originY + (vs.containerPaddingTop || 0) + row * (vs.itemHeight + (vs.rowGap || 0));
+                    cRight = cLeft + vs.itemWidth;
+                    cBottom = cTop + vs.itemHeight;
+                }
 
                 const intersects = !(cRight < docLeft || cLeft > docRight ||
                                      cBottom < docTop || cTop > docBottom);
@@ -2364,6 +2390,7 @@ export class BulkManager {
         if (this.bulkContextMenu) {
             this.bulkContextMenu.updateSelectedCountHeader();
         }
+        this.syncSelectAllButton();
     }
 
     /**

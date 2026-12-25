@@ -147,6 +147,7 @@
       "viewOnSource": "View on {source}",
       "sendToWorkflow": "Send to ComfyUI (Click: Append, Shift+Click: Replace)",
       "copyLoRASyntax": "Copy LoRA Syntax",
+      "moreActions": "More actions",
       "checkpointNameCopied": "Checkpoint name copied",
       "toggleBlur": "Toggle blur",
       "show": "Show",
@@ -213,6 +214,7 @@
         "newGate": "{count} version(s) are now paid"
       }
     },
+    "applyFilenameTemplate": "Apply filename template to all",
     "cleanupExampleImages": {
       "label": "Clean up example image folders",
       "success": "Moved {count} folder(s) to the deleted folder",
@@ -412,6 +414,7 @@
       "videoSettings": "Video Settings",
       "cardPreview": "Card Preview",
       "layoutSettings": "Layout Settings",
+      "sorting": "Sorting",
       "licenseIcons": "License Icons",
       "misc": "Miscellaneous",
       "backup": "Backups",
@@ -484,8 +487,8 @@
       }
     },
     "videoSettings": {
-      "autoplayOnHover": "Autoplay Videos on Hover",
-      "autoplayOnHoverHelp": "Only play video previews when hovering over them"
+      "autoplayVideoPreviews": "Autoplay Video Thumbnails",
+      "autoplayVideoPreviewsHelp": "Automatically play video thumbnails. When disabled, videos play only while hovering over them"
     },
     "cardPreview": {
       "cycleOnHover": "Cycle Example Images on Hover",
@@ -776,6 +779,11 @@
       "notReadable": "Path is not readable",
       "notWritable": "Path is not writable"
     },
+    "tagSortOrder": {
+      "title": "Custom Tag Order",
+      "description": "Set the order used by Custom Tag Order sorting. Separate tags with commas or new lines. Models without a matching tag appear last. This does not affect download or organization folders.",
+      "placeholder": "excellent, good, average, needs_review, untested"
+    },
     "priorityTags": {
       "title": "Priority Tags",
       "description": "Customize the tag priority order for each model type (e.g., character, concept, style(toon|toon_style))",
@@ -1047,6 +1055,9 @@
         "usage": "Use Count",
         "usageDesc": "Most",
         "usageAsc": "Least",
+        "tagOrder": "Custom Tag Order",
+        "tagOrderAsc": "Configured order",
+        "tagOrderDesc": "Reverse configured order",
         "versionsCount": "Local Versions",
         "versionsCountDesc": "Most versions first",
         "versionsCountAsc": "Fewest versions first",
@@ -1078,6 +1089,12 @@
       "bulk": {
         "title": "Bulk Operations",
         "action": "Bulk"
+      },
+      "selectAll": {
+        "action": "Select all",
+        "selectAllTitle": "Select all filtered models (Ctrl/Cmd+A)",
+        "deselectAll": "Deselect all",
+        "deselectAllTitle": "Clear the current selection"
       },
       "duplicates": {
         "title": "Find Duplicates",
@@ -1989,6 +2006,7 @@
         "outside_roots": "Outside library roots",
         "missing_metadata": "Missing metadata",
         "path_too_long": "Target path too long",
+        "category_root_changed": "Cross-category move",
         "target_exists": "Target already exists",
         "planned_collision": "Planned move collision",
         "move_failed": "Move failed",
@@ -2140,8 +2158,10 @@
       "titleRevertFolder": "Restore original filenames in this folder?",
       "messageApplySelected": "{success} of {total} selected files will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
       "messageApplyFolder": "{success} of {total} files in this folder (and its subfolders) will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
+      "messageApplyLibrary": "{success} of {total} files in this library will be renamed according to the filename template. {skipped} already match or are skipped; {failures} cannot be renamed. This changes the relative path ComfyUI sees; each model keeps its original filename in metadata.",
       "messageRevertSelected": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} selected files will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
       "messageRevertFolder": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this folder (and its subfolders) will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
+      "messageRevertLibrary": "No filename template is configured, so this restores recorded original filenames instead. {success} of {total} files in this library will get their original name back; {skipped} have no recorded original or already match; {failures} cannot be renamed.",
       "renameCountButton": "Rename {count} Files",
       "restoreCountButton": "Restore {count} Filenames",
       "revertButton": "Restore Original Filenames"
@@ -2246,6 +2266,7 @@
     "moveModel": {
       "targetLocationPreview": "Target Location Preview:",
       "selectModelRoot": "Select Model Root:",
+      "typeChangeHint": "Models moved into this root are classified as {type}.",
       "targetFolderPath": "Target Folder Path:",
       "browseFolders": "Browse Folders:",
       "createNewFolder": "Create new folder",
@@ -2619,6 +2640,7 @@
       "statSuccess": "Success",
       "statFailed": "Failed",
       "statSkipped": "Skipped",
+      "statNotProcessed": "Not Processed",
       "statOffline": "Drive Offline",
       "statTotal": "Total Scanned",
       "statDuration": "Duration",
@@ -2629,7 +2651,8 @@
       "downloadCsv": "Download CSV",
       "columnModelName": "Model Name",
       "columnError": "Error",
-      "rateLimitedNotice": "Fetch aborted: the metadata provider rate limit was reached. Re-run \"Fetch from Civitai\" later to retry the remaining models."
+      "rateLimitedNotice": "Fetch aborted: the metadata provider rate limit was reached. Re-run \"Fetch from Civitai\" later to retry the remaining models.",
+      "providerCooldownNotice": "Skipped {count} models because CivArchive is cooling down. They stay queued and will be retried on the next fetch."
     },
     "downloadBatchSummary": {
       "title": "Batch Download Summary",
@@ -2816,6 +2839,13 @@
       "promptFailed": "Failed to send prompt",
       "imageSourceMissing": "No image source provided",
       "noImageTargets": "No compatible image targets in the workflow.\nRight-click a Load Image node in ComfyUI → Mark as → Send Image Target",
+      "imageMarkerIgnored": "Ignored the Send Image Target marker on \"{title}\": the node has no image input. Sending to another image node instead.",
+      "imageTargetUnusable": "The node marked as image target \"{title}\" cannot receive images: {reason}.\nClear the marker on that node or mark a Load Image node.",
+      "imageTargetReasonUnavailable": "it has no usable image input",
+      "imageTargetReasonDisabled": "it is muted or bypassed",
+      "imageTargetReasonExcluded": "it is excluded from send targets",
+      "imageTargetReasonOutputFolder": "it loads images from ComfyUI's output folder instead of input",
+      "imageTargetReasonConnected": "its image input is connected to another node",
       "imageSent": "Image sent to workflow",
       "imageSendFailed": "Failed to send image to workflow: {message}",
       "imageSending": "Sending image to workflow...",
@@ -2996,6 +3026,39 @@
       "shown": "Shown {time}",
       "dismissed": "Dismissed {time}",
       "active": "Active"
+    }
+  },
+  "extension": {
+    "title": "LM Civitai Extension",
+    "headline": "Use LoRA Manager directly on CivitAI",
+    "description": "Bring your local library and download workflow to CivitAI and CivArchive.",
+    "shortDescription": "See local library status and download models, recipes, and workflows from CivitAI with one click.",
+    "features": {
+      "libraryStatus": "See at a glance which models and versions are already in your local library.",
+      "oneClickDownloads": "Download models, recipes, workflows, and Required Components with one click.",
+      "downloadQueue": "Manage parallel downloads and your queue without leaving CivitAI."
+    },
+    "status": {
+      "optional": "Optional extension",
+      "checking": "Checking...",
+      "notDetected": "Not detected",
+      "connected": "Connected",
+      "connectedVersion": "Connected · v{version}",
+      "licenseInactive": "Installed · Supporter license inactive",
+      "updateRequired": "Extension update required"
+    },
+    "actions": {
+      "learnMore": "Learn more",
+      "installChrome": "Install for Chrome",
+      "installFirefox": "Install for Firefox",
+      "guide": "User guide",
+      "supporter": "View supporter options"
+    },
+    "trialNote": "This optional extension includes a 7-day full-feature trial. Continued use requires a valid Supporter license. LoRA Manager's core features do not require the extension.",
+    "support": {
+      "title": "Support development and unlock LM Civitai Extension",
+      "description": "Supporters receive an extension license as a thank-you. Try all features free for 7 days, with no changes to LoRA Manager's core features.",
+      "action": "Learn more & install"
     }
   },
   "support": {
@@ -3490,6 +3553,10 @@
       "refreshNow": "Refresh Now",
       "refreshingIn": "Refreshing in",
       "seconds": "seconds"
+    },
+    "civitaiExtension": {
+      "title": "Bring LoRA Manager to CivitAI",
+      "content": "See which models you already own and download models, recipes, and workflows with one click using LM Civitai Extension."
     },
     "communitySupport": {
       "title": "Keep LoRA Manager Thriving with Your Support ❤️",
